@@ -6,6 +6,7 @@ import type { AutoReviewFeedbackPanelProps } from '../../src/client/panel.js'
 import { AutoReviewFeedbackPanel } from '../../src/client/panel.js'
 import type { MatchedApproval } from '../../src/client/select.js'
 import { en, type AutoReviewFeedbackKey } from '../../src/client/locales.js'
+import { createShortcutHarness } from './shortcut-harness.js'
 
 const baseConfig: PublicConfig = {
   protocol: 1,
@@ -56,12 +57,14 @@ function matched(overrides: Partial<MatchedApproval['approval']> = {}, review = 
 }
 
 function render(overrides: Partial<AutoReviewFeedbackPanelProps> = {}): string {
+  const { shortcuts } = createShortcutHarness()
   const props: AutoReviewFeedbackPanelProps = {
     matched: matched(),
     config: baseConfig,
     getLocale: () => 'zh-CN',
     resolveReason: (reason) => reason.en,
     t,
+    shortcuts,
     ...overrides,
   }
   return renderToStaticMarkup(createElement(AutoReviewFeedbackPanel, props))

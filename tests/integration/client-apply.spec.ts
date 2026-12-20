@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
+import type { Shortcuts } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { PublicConfig } from '../../src/shared/types.js'
 import { apply } from '../../src/client/index.js'
@@ -30,10 +31,16 @@ interface FakeRegistration {
   readonly component: unknown
 }
 
-function fakeContext(): { ctx: Context; registrations: FakeRegistration[]; errors: Array<(key: string, entry: { locale?: string }, error: unknown) => void> } {
+function fakeContext(): {
+  ctx: Context
+  registrations: FakeRegistration[]
+  errors: Array<(key: string, entry: { locale?: string }, error: unknown) => void>
+  shortcuts: Pick<Shortcuts, 'observeFixedInput'>
+} {
   const ctx = new Context()
   const registrations: FakeRegistration[] = []
   const errors: Array<(key: string, entry: { locale?: string }, error: unknown) => void> = []
+  const shortcuts: Pick<Shortcuts, 'observeFixedInput'> = { observeFixedInput: () => () => {} }
   ctx.provide('locale', {
     register: () => () => {},
     getSnapshot: () => ({ active: 'zh', locales: [], revision: 0 }),
@@ -59,7 +66,8 @@ function fakeContext(): { ctx: Context; registrations: FakeRegistration[]; error
       }
     },
   })
-  return { ctx, registrations, errors }
+  ctx.provide('shortcuts', shortcuts)
+  return { ctx, registrations, errors, shortcuts }
 }
 
 afterEach(() => {
@@ -75,7 +83,7 @@ describe('client apply', () => {
   it('registers a priority-0 chain entry that elects only review asks', async () => {
     const fetchMock = vi.fn(async () => Response.json(config))
     vi.stubGlobal('fetch', fetchMock)
-    const { ctx, registrations } = fakeContext()
+    const { ctx, registrations, shortcuts } = fakeContext()
     apply(ctx)
     await settle()
     expect(registrations.some(entry => entry.options['name'] === 'shell.overlay' && entry.options['id'] === 'auto-review-feedback.toast')).toBe(true)
@@ -97,9 +105,15 @@ describe('client apply', () => {
     })
     expect(review).toMatchObject({ review: { toolName: 'probe', reason: 'because' } })
     expect(select({ pendingInteraction: { kind: 'approval', key: 'approval:2', sessionId: 's', toolName: 'probe', callId: 'c', reason: 'ordinary', answerable: true, answer: async () => {} } })).toBeNull()
-    const inject = entry!.options['inject'] as () => { config: PublicConfig; getLocale: () => string; resolveReason: (text: { en: string }) => string }
+    const inject = entry!.options['inject'] as () => {
+      config: PublicConfig
+      getLocale: () => string
+      resolveReason: (text: { en: string }) => string
+      shortcuts: Pick<Shortcuts, 'observeFixedInput'>
+    }
     const injected = inject()
     expect(injected.config).toEqual(config)
+    expect(injected.shortcuts).toBe(shortcuts)
     expect(injected.getLocale()).toBe('zh-CN')
     expect(injected.resolveReason({ en: 'English' })).toBe('English')
     await ctx.fiber.dispose()

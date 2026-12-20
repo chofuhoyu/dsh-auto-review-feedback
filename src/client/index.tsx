@@ -1,6 +1,7 @@
 /** Browser half: install the locale/styles and elect the auto-review-feedback card. */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
+import type {} from '@deepseek-ai/dsh-client-shortcuts/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { ComposerChainProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
@@ -13,8 +14,8 @@ import { installStyles } from './styles.js'
 import { disposeFeedbackToast, FeedbackToastView } from './toast.js'
 import { disposeDeliveryWatch } from './delivery-watch.js'
 
-/** Required client services: the slot registry and copy. */
-export const inject = ['slots', 'locale']
+/** Required client services: the slot registry, copy, and window keyboard input. */
+export const inject = ['slots', 'locale', 'shortcuts']
 
 /**
  * Install the card only after the host config is available. A failed fetch or
@@ -74,6 +75,7 @@ async function install(ctx: ClientContext, getLocale: () => string, signal: Abor
           config,
           getLocale,
           resolveReason: (reason) => ctx.locale.resolveText(reason),
+          shortcuts: ctx.shortcuts,
         }),
       }, AutoReviewFeedbackPanel)
       return entryDispose

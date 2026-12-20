@@ -38,7 +38,8 @@ if (typeof row.factory !== 'function') throw new Error('client bundle factory is
 
 const require = createRequire(import.meta.url)
 const moduleExports = row.factory(require)
-if (!Array.isArray(moduleExports.inject) || !moduleExports.inject.includes('slots') || !moduleExports.inject.includes('locale')) {
+if (!Array.isArray(moduleExports.inject) || !moduleExports.inject.includes('slots')
+  || !moduleExports.inject.includes('locale') || !moduleExports.inject.includes('shortcuts')) {
   throw new Error('client bundle exports an unexpected inject list')
 }
 if (typeof moduleExports.apply !== 'function') throw new Error('client bundle does not export apply')
@@ -55,6 +56,7 @@ const context = {
     getSnapshot() { return { active: 'zh', locales: [], revision: 0 } },
     resolveText(text) { return text.en },
   },
+  shortcuts: { observeFixedInput() { return () => {} } },
   slots: {
     inject(_owner, callback) {
       const disposer = callback()

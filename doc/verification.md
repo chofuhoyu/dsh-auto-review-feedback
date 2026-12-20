@@ -157,3 +157,18 @@ npm run check
 ```
 
 Result: typecheck clean; **141 tests across 16 files** pass; Host/client builds succeed; `npm run verify:client` reports the loader wrapper, factory, inject list, and priority-0 selection as valid. The unit coverage asserts the one-hint-per-action markup, the send-only `aria-keyshortcuts` value, the plain-reject hint after clearing feedback, and that Cmd/Ctrl+Enter no longer answers the approval when nothing would be sent.
+
+## DSH-wide approval shortcuts
+
+- Date: 2026-12-21
+- Reference: installed DSH Desktop `0.3.0-rc.4` and the pinned `dsh-client-shortcuts` 0.2.1-rc.2 `observeFixedInput` API.
+
+The card used to handle `keydown` only on its own `.arf-root` subtree, so `Enter`, `Esc`, and `Cmd/Ctrl+Enter` worked only after focus entered the card. It now also subscribes to DSH's window-level fixed keyboard input while the approval is answerable. With focus outside the card it handles plain `Enter`, plain `Escape`, and the send chord only when DSH reports the page region, no open modal/menu, no composition or already-prevented input, no key repeat, and a target outside editable fields, terminals, review cards, and interactive controls. The in-card handler remains for textarea newline/blur/send rules, focused buttons, and IME handling. The official approval fixed rows stay the single `Enter`/`Esc` reference; the plugin does not register duplicate `approval.*` rows.
+
+Automated verification:
+
+```sh
+npm run check
+```
+
+Result: typecheck clean; **166 tests across 17 files** pass; Host/client builds succeed; `npm run verify:client` reports the loader wrapper, factory, inject list, and priority-0 selection as valid. New coverage asserts the DSH-wide allow, reject, and send paths; the send-only guard; disabled/aborted state; modal, editable, terminal, control-target, composition, repeat, and prevented-input exclusions; observer disposal; and the `shortcuts` injection into the slot card. A live DSH Desktop click-through is still pending.

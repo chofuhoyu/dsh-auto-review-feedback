@@ -7,6 +7,7 @@ import { FeedbackToastView, disposeFeedbackToast } from '../../src/client/toast.
 import { disposeDeliveryWatch } from '../../src/client/delivery-watch.js'
 import type { MatchedApproval } from '../../src/client/select.js'
 import { en, type AutoReviewFeedbackKey } from '../../src/client/locales.js'
+import { createShortcutHarness, shortcutInput } from './shortcut-harness.js'
 
 const baseConfig: PublicConfig = {
   protocol: 1,
@@ -55,20 +56,23 @@ function makeMatched(overrides: Partial<MatchedApproval['approval']> = {}): Matc
 }
 
 function renderPanel(overrides: Partial<AutoReviewFeedbackPanelProps> = {}, matched = makeMatched()) {
+  const shortcutHarness = createShortcutHarness()
   const props: AutoReviewFeedbackPanelProps = {
     matched,
     config: baseConfig,
     getLocale: () => 'zh-CN',
     resolveReason: reason => reason.en,
     t,
+    shortcuts: shortcutHarness.shortcuts,
     ...overrides,
   }
-  return render(
+  const view = render(
     <>
       <AutoReviewFeedbackPanel {...props} />
       <FeedbackToastView />
     </>,
   )
+  return { ...view, shortcutHarness }
 }
 
 function routeFetch(handlers: { translation?: () => Response; note?: () => Response; delivery?: () => Response } = {}) {
@@ -241,6 +245,86 @@ describe('auto review feedback panel interactions', () => {
     renderPanel({}, matched)
     fireEvent.keyDown(screen.getByRole('group'), { key: 'Enter' })
     await waitFor(() => { expect(matched.approval.answer).toHaveBeenCalledWith('allowed-once') })
+  })
+
+  it('allows with Enter while focus is elsewhere in DSH', async () => {
+    const matched = makeMatched()
+    const { shortcutHarness } = renderPanel({}, matched)
+    act(() => { shortcutHarness.emit(shortcutInput().input) })
+    await waitFor(() => { expect(matched.approval.answer).toHaveBeenCalledWith('allowed-once') })
+  })
+
+  it('rejects with Escape while focus is elsewhere in DSH without sending the note', async () => {
+    const matched = makeMatched()
+    const fetchMock = routeFetch()
+    const { shortcutHarness } = renderPanel({}, matched)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'use pnpm clean' } })
+    act(() => { shortcutHarness.emit(shortcutInput({ gesture: { code: 'Escape' } }).input) })
+    await waitFor(() => { expect(matched.approval.answer).toHaveBeenCalledWith('rejected') })
+    expect(fetchMock.mock.calls.some(call => String(call[0]).includes('/note'))).toBe(false)
+  })
+
+  it.each([{ meta: true }, { control: true }])(
+    'sends feedback with the global send chord (%o)',
+    async (modifier) => {
+      const matched = makeMatched()
+      const fetchMock = routeFetch()
+      const { shortcutHarness } = renderPanel({}, matched)
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'use pnpm clean' } })
+      act(() => { shortcutHarness.emit(shortcutInput({ gesture: { code: 'Enter', ...modifier } }).input) })
+      await waitFor(() => { expect(matched.approval.answer).toHaveBeenCalledWith('rejected') })
+      expect(fetchMock.mock.calls.some(call => String(call[0]).includes('/note'))).toBe(true)
+    },
+  )
+
+  it('ignores the global send chord when there is nothing to send', async () => {
+    const matched = makeMatched()
+    const { shortcutHarness } = renderPanel({ config: { ...baseConfig, forwardMode: 'never' } }, matched)
+    const { input, consume } = shortcutInput({ gesture: { code: 'Enter', meta: true } })
+    act(() => { shortcutHarness.emit(input) })
+    expect(consume).not.toHaveBeenCalled()
+    expect(matched.approval.answer).not.toHaveBeenCalled()
+  })
+
+  it('stops answering from the page after the approval is cancelled', async () => {
+    const controller = new AbortController()
+    const matched = makeMatched({ signal: controller.signal })
+    const { shortcutHarness } = renderPanel({}, matched)
+    act(() => { controller.abort() })
+    await waitFor(() => { expect(screen.getByText('This approval was cancelled')).toBeTruthy() })
+    act(() => { shortcutHarness.emit(shortcutInput().input) })
+    expect(matched.approval.answer).not.toHaveBeenCalled()
+  })
+
+  it('leaves page keys to editable fields, terminals, menus, and other controls', () => {
+    const matched = makeMatched()
+    const { shortcutHarness } = renderPanel({}, matched)
+    const button = document.createElement('button')
+    document.body.append(button)
+    try {
+      for (const { input, consume } of [
+        shortcutInput({ context: { target: button } }),
+        shortcutInput({ context: { region: 'editable' } }),
+        shortcutInput({ context: { region: 'terminal' } }),
+        shortcutInput({ context: { modal: 'dialog' } }),
+        shortcutInput({ gesture: { defaultPrevented: true } }),
+        shortcutInput({ gesture: { composing: true } }),
+        shortcutInput({ gesture: { repeat: true } }),
+      ]) {
+        shortcutHarness.emit(input)
+        expect(consume).not.toHaveBeenCalled()
+      }
+      expect(matched.approval.answer).not.toHaveBeenCalled()
+    } finally {
+      button.remove()
+    }
+  })
+
+  it('stops observing page keys when the card unmounts', () => {
+    const { shortcutHarness, unmount } = renderPanel()
+    expect(shortcutHarness.listeners.size).toBe(1)
+    unmount()
+    expect(shortcutHarness.listeners.size).toBe(0)
   })
 
   it('rejects with Escape without sending the note', async () => {

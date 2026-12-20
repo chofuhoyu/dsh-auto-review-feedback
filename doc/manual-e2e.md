@@ -45,11 +45,19 @@ log for failures.
   and never reaches into the session panel.
 - Each action button shows only the keycap for its current action: the allow
   button shows `Enter`; a reject-and-send action shows only the platform's
-  `Cmd/Ctrl+Enter`; a plain reject shows only `Esc`. With focus in the card but
-  outside the note field, `Enter` allows and `Esc` rejects without forwarding.
-  In the note field, `Enter` inserts a newline, `Cmd/Ctrl+Enter` sends the note
-  with the rejection, and `Esc` only leaves the field; with focus back in the
-  card, `Esc` rejects without forwarding.
+  `Cmd/Ctrl+Enter`; a plain reject shows only `Esc`. While the card waits for
+  an answer, click a non-interactive part of the DSH window outside the card
+  (conversation text or sidebar background): `Enter` allows and `Esc` rejects
+  without forwarding. With note content or a forwarded reviewer reason,
+  `Cmd/Ctrl+Enter` sends it with the rejection from the same outside position.
+  With focus in the card but outside the note field, `Enter` allows and `Esc`
+  rejects without forwarding. In the note field, `Enter` inserts a newline,
+  `Cmd/Ctrl+Enter` sends the note with the rejection, and `Esc` only leaves the
+  field; with focus back in the card, `Esc` rejects without forwarding. A
+  focused action button still handles `Enter` itself.
+- Leave focus in another editable field, a terminal, an open menu or dialog, or
+  on another interactive control: `Enter` and `Esc` keep that owner's behavior
+  and do not answer the review card.
 - The send chord replaces the `Esc` keycap only when the reject action would
   actually send a note or the reviewer reason (with `forwardMode: never` and an
   empty note, the button shows `Esc` again). With nothing to send,

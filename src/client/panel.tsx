@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { ChatNode, ChatSnapshot, UseChat } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { Shortcuts } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { TranslationView } from '../shared/types.js'
 import type { ApprovalLike, MatchedApproval } from './select.js'
 import { forwardForced, forwardVisible, initialForward } from './select.js'
@@ -9,6 +10,7 @@ import { fetchTranslation, submitNote } from './api.js'
 import { showFeedbackToast } from './toast.js'
 import { watchDelivery } from './delivery-watch.js'
 import { approvalShortcutHint, type ApprovalShortcutHint } from './shortcuts.js'
+import { globalApprovalShortcut } from './global-shortcuts.js'
 import type { PublicConfig } from '../shared/types.js'
 
 /** Injection seat supplied by the chain registration. */
@@ -16,6 +18,8 @@ export interface AutoReviewFeedbackInjected {
   readonly config: PublicConfig
   readonly getLocale: () => string
   readonly resolveReason: (reason: NonNullable<ApprovalLike['displayReason']>) => string
+  /** DSH's window-wide keyboard input, shared with every page region. */
+  readonly shortcuts: Pick<Shortcuts, 'observeFixedInput'>
 }
 
 /**
@@ -214,6 +218,19 @@ export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): Re
   }
 
   const sendsWithNote = (noteVisible && note.trim() !== '') || (canForward && forward)
+
+  const shortcutState = useRef({ editable, sendsWithNote, allow, reject })
+  shortcutState.current = { editable, sendsWithNote, allow, reject }
+  useEffect(() => props.shortcuts.observeFixedInput((input) => {
+    if (input.type !== 'keydown') return
+    const state = shortcutState.current
+    const match = globalApprovalShortcut(input, state)
+    if (match === null) return
+    input.consume()
+    if (match.action === 'allow') void state.allow()
+    else if (match.action === 'send') void state.reject(true)
+    else void state.reject(false)
+  }), [props.shortcuts])
 
   const keydown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.defaultPrevented) return
