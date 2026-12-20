@@ -144,7 +144,7 @@ export const STYLES = `
 .arf-btn-outline:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, rgba(36, 123, 191, 0.08)); }
 @media (hover: hover) {
   .arf-btn-reject:hover:not(:disabled) {
-    border-color: transparent;
+    --dsh-button-outline-color: transparent;
     background: var(--dsw-alias-interactive-bg-hover-danger, rgba(214, 69, 69, 0.08));
     color: var(--dsw-alias-state-error-primary, #d64545);
   }

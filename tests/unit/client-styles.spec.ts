@@ -59,6 +59,7 @@ describe('auto review feedback card geometry', () => {
     expect(STYLES).toContain('.arf-btn-reject:hover:not(:disabled)')
     expect(STYLES).toContain('var(--dsw-alias-interactive-bg-hover-danger, rgba(214, 69, 69, 0.08))')
     expect(STYLES).toContain('var(--dsw-alias-state-error-primary, #d64545)')
+    expect(STYLES).toContain('--dsh-button-outline-color: transparent;')
   })
 
   it('matches the official button dimensions and outline hairline', () => {
