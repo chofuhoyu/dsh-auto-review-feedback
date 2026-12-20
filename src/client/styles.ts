@@ -5,8 +5,17 @@ export const STYLES = `
 .arf-root {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px calc(var(--dsh-composer-side-clearance, 16px) + 16px) 12px;
+}
+.arf-card {
+  display: flex;
+  flex-direction: column;
   gap: 10px;
   width: 100%;
+  max-width: var(--dsh-chat-content-width, 880px);
   box-sizing: border-box;
   padding: 14px;
   border: 1px solid var(--dsw-alias-border-l2, #d8dde6);
@@ -17,7 +26,7 @@ export const STYLES = `
   font-size: 13px;
   line-height: 1.55;
 }
-.arf-root:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #247bbf); outline-offset: 2px; }
+.arf-card:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #247bbf); outline-offset: 2px; }
 .arf-head { display: flex; align-items: center; gap: 8px; }
 .arf-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dsw-alias-label-error, #d64545); flex: none; }
 .arf-title { font-weight: 600; flex: 1; min-width: 0; }
