@@ -1,7 +1,7 @@
 {
-  "name": "dsh-review-relay",
+  "name": "dsh-auto-review-feedback",
   "version": "0.3.1",
-  "description": "Relay Auto review rejection reasons (and the user's note) back into the working DeepSeek Harness agent.",
+  "description": "Return Auto review rejection reasons (and the user's note) to the working DeepSeek Harness agent.",
   "keywords": [
     "dsh",
     "deepseek-harness",
@@ -69,12 +69,12 @@
   "author": "chofu",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/chofuhoyu/dsh-review-relay.git"
+    "url": "git+https://github.com/chofuhoyu/dsh-auto-review-feedback.git"
   },
   "bugs": {
-    "url": "https://github.com/chofuhoyu/dsh-review-relay/issues"
+    "url": "https://github.com/chofuhoyu/dsh-auto-review-feedback/issues"
   },
-  "homepage": "https://github.com/chofuhoyu/dsh-review-relay#readme",
+  "homepage": "https://github.com/chofuhoyu/dsh-auto-review-feedback#readme",
   "scripts": {
     "build": "npm run build:host && npm run build:client-types && npm run build:client",
     "build:host": "tsc -p tsconfig.build.json",

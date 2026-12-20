@@ -64,7 +64,7 @@ describe('client routes', () => {
     const fetchMock = vi.fn(async () => Response.json(config))
     vi.stubGlobal('fetch', fetchMock)
     await expect(fetchConfig('zh-CN', new AbortController().signal)).resolves.toEqual(config)
-    expect(fetchMock).toHaveBeenCalledWith('api/review-relay/config?locale=zh-CN', expect.objectContaining({ method: 'GET' }))
+    expect(fetchMock).toHaveBeenCalledWith('api/auto-review-feedback/config?locale=zh-CN', expect.objectContaining({ method: 'GET' }))
   })
 
   it('returns undefined for an unavailable or malformed config', async () => {
@@ -82,7 +82,7 @@ describe('client routes', () => {
     await expect(submitNote({
       sessionId: 's', callId: 'c', note: 'n', forward: true, locale: 'zh-CN',
     })).resolves.toEqual({ ok: true })
-    expect(fetchMock).toHaveBeenCalledWith('api/review-relay/note', expect.objectContaining({
+    expect(fetchMock).toHaveBeenCalledWith('api/auto-review-feedback/note', expect.objectContaining({
       method: 'POST',
       headers: expect.objectContaining({ 'content-type': 'application/json' }),
     }))
@@ -108,7 +108,7 @@ describe('client routes', () => {
       status: 'ok', text: '删除构建目录', targetLanguage: 'zh-CN',
     })
     const url = String(fetchMock.mock.calls[0]?.[0])
-    expect(url).toContain('api/review-relay/translation?')
+    expect(url).toContain('api/auto-review-feedback/translation?')
     expect(url).toContain('sessionId=s')
     expect(url).toContain('callId=c')
   })

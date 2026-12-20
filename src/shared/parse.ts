@@ -36,20 +36,20 @@ export interface ReviewAskInput {
  */
 export function compileReviewerPattern(source: string): RegExp {
   if (typeof source !== 'string' || source.trim() === '') {
-    throw new TypeError('review-relay: reviewerReasonPattern must be a non-empty regular expression')
+    throw new TypeError('auto-review-feedback: reviewerReasonPattern must be a non-empty regular expression')
   }
   let pattern: RegExp
   try {
     pattern = new RegExp(source)
   } catch (error: unknown) {
     const detail = error instanceof Error ? error.message : String(error)
-    throw new TypeError(`review-relay: reviewerReasonPattern is not a valid regular expression: ${detail}`)
+    throw new TypeError(`auto-review-feedback: reviewerReasonPattern is not a valid regular expression: ${detail}`)
   }
   if (!pattern.source.includes('(?<tool>')) {
-    throw new TypeError('review-relay: reviewerReasonPattern must declare a named "tool" group')
+    throw new TypeError('auto-review-feedback: reviewerReasonPattern must declare a named "tool" group')
   }
   if (!pattern.source.includes('(?<reason>')) {
-    throw new TypeError('review-relay: reviewerReasonPattern must declare a named "reason" group')
+    throw new TypeError('auto-review-feedback: reviewerReasonPattern must declare a named "reason" group')
   }
   return pattern
 }

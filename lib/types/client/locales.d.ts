@@ -1,8 +1,8 @@
-/** Client locale dictionaries for the review-relay card. */
-export declare const NS = "review-relay";
+/** Client locale dictionaries for the auto-review-feedback card. */
+export declare const NS = "auto-review-feedback";
 /** Chinese copy (the source of the key union). */
 export declare const zh: {
-    readonly 'dialog.aria': "审查回传审批卡片";
+    readonly 'dialog.aria': "自动审查反馈审批卡片";
     readonly 'title.review': "Auto review 拒绝了此调用";
     readonly 'title.plain': "需要你确认此操作";
     readonly waiting: "等待你的决定";
@@ -35,7 +35,7 @@ export declare const zh: {
     readonly cancelled: "审批已取消";
     readonly closed: "已处理";
     readonly command: "命令";
-    readonly relayed: "已拒绝，说明已转交";
+    readonly feedbackSent: "已拒绝，说明已转交";
     readonly deliveryFailed: "拒绝成功，但说明转交失败；请查看 Host 日志";
     readonly 'error.network': "网络错误";
     readonly 'error.noteTooLong': "说明过长";
@@ -44,14 +44,14 @@ export declare const zh: {
     readonly 'error.unknown': "未知错误";
 };
 /** Key union accepted by the card's `t` seat. */
-export type ReviewRelayKey = keyof typeof zh;
+export type AutoReviewFeedbackKey = keyof typeof zh;
 /** English copy; the mapped type keeps key parity with Chinese. */
 export declare const en: {
-    readonly [K in ReviewRelayKey]: string;
+    readonly [K in AutoReviewFeedbackKey]: string;
 };
 declare module '@deepseek-ai/dsh-client-ui-slots' {
     interface LocaleNamespaceMap {
-        /** Review relay card copy. */
-        'review-relay': ReviewRelayKey;
+        /** Auto review feedback card copy. */
+        'auto-review-feedback': AutoReviewFeedbackKey;
     }
 }

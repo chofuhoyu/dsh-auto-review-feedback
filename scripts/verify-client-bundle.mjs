@@ -33,7 +33,7 @@ const sandbox = {
 vm.runInNewContext(source, sandbox, { filename: 'lib/client.js' })
 
 if (row === undefined) throw new Error('client bundle did not call window.__ModuleLoader__.load')
-if (row.id !== 'dsh-review-relay') throw new Error(`unexpected bundle id ${String(row.id)}`)
+if (row.id !== 'dsh-auto-review-feedback') throw new Error(`unexpected bundle id ${String(row.id)}`)
 if (typeof row.factory !== 'function') throw new Error('client bundle factory is missing')
 
 const require = createRequire(import.meta.url)
@@ -96,7 +96,7 @@ await new Promise(resolve => setTimeout(resolve, 0))
 const registration = registrations.find(row => row.options.name === 'conversation.composer')
 if (registration === undefined) throw new Error('client bundle did not register the composer entry')
 if (registration.options.priority !== 0) throw new Error('client bundle composer entry is not priority 0')
-if (!registrations.some(row => row.options.name === 'shell.overlay' && row.options.id === 'review-relay.toast')) {
+if (!registrations.some(row => row.options.name === 'shell.overlay' && row.options.id === 'auto-review-feedback.toast')) {
   throw new Error('client bundle did not register the toast overlay')
 }
 if (typeof registration.options.select !== 'function') throw new Error('chain entry has no selector')

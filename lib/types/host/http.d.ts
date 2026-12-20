@@ -1,4 +1,4 @@
-/** HTTP helpers for the authenticated review-relay routes. */
+/** HTTP helpers for the authenticated auto-review-feedback routes. */
 /** Maximum accepted note request body. */
 export declare const MAX_NOTE_BODY_BYTES: number;
 /** A JSON response with no-store caching. */

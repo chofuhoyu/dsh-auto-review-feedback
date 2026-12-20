@@ -1,7 +1,7 @@
 /** Short post-rejection poll for the host's attachment result. */
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import { fetchDeliveryStatus } from './api.js'
-import { showRelayToast } from './toast.js'
+import { showFeedbackToast } from './toast.js'
 
 const WATCH_WINDOW_MS = 6000
 const POLL_MS = 300
@@ -15,7 +15,7 @@ const active = new Set<AbortController>()
  * @param callId - rejected tool call.
  * @param t - card dictionary.
  */
-export function watchDelivery(sessionId: string, callId: string, t: TranslateNS<'review-relay'>): void {
+export function watchDelivery(sessionId: string, callId: string, t: TranslateNS<'auto-review-feedback'>): void {
   if (typeof document === 'undefined' || callId === '') return
   const controller = new AbortController()
   active.add(controller)
@@ -39,7 +39,7 @@ export function watchDelivery(sessionId: string, callId: string, t: TranslateNS<
       return
     }
     if (state === 'failed') {
-      showRelayToast(t('deliveryFailed'), true)
+      showFeedbackToast(t('deliveryFailed'), true)
       finish()
       return
     }
@@ -59,6 +59,6 @@ export function watchDelivery(sessionId: string, callId: string, t: TranslateNS<
 
 /** Cancel every active delivery watcher on plugin disposal. */
 export function disposeDeliveryWatch(): void {
-  for (const controller of active) controller.abort(new Error('review-relay disposed'))
+  for (const controller of active) controller.abort(new Error('auto-review-feedback disposed'))
   active.clear()
 }

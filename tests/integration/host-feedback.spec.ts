@@ -17,7 +17,7 @@ import ToolRuntime, { defineContentToolFixture } from '@deepseek-ai/dsh-tools'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import ApprovalService, { type ApprovalOutcome } from '@deepseek-ai/dsh-user-approval'
-import * as ReviewRelay from '../../src/index.js'
+import * as AutoReviewFeedback from '../../src/index.js'
 import { TRANSLATION_SYSTEM_PROMPT } from '../../src/host/translate.js'
 
 type Route = { fetch(request: Request): Promise<Response> }
@@ -106,7 +106,7 @@ async function harness(options: HarnessOptions = {}) {
   })
   const adapter = new ScriptedAdapter(options.translation ?? 'ok', options.adapterMode ?? 'single')
   ctx.llm.registerAdapter(['mock'], adapter)
-  await ctx.plugin(ReviewRelay, options.config ?? {})
+  await ctx.plugin(AutoReviewFeedback, options.config ?? {})
   await new Promise<void>((resolve) => setTimeout(resolve, 0))
   contexts.push(ctx)
 
@@ -180,7 +180,7 @@ function toolResultContent(agent: Agent, callId = 'call-1'): readonly ContentBlo
 }
 
 /** Text blocks this plugin appended to tool results, in log order. */
-function relayTexts(agent: Agent): string[] {
+function feedbackTexts(agent: Agent): string[] {
   return toolResults(agent)
     .flatMap(event => event.data.message.content)
     .flatMap(block => block.type === 'text' ? [block.text] : [])
@@ -188,9 +188,9 @@ function relayTexts(agent: Agent): string[] {
 }
 
 async function configOf(routes: Map<string, Route>, locale = 'zh-CN') {
-  const route = routes.get('/api/review-relay/config')
+  const route = routes.get('/api/auto-review-feedback/config')
   if (route === undefined) throw new Error('config route missing')
-  const response = await route.fetch(new Request(`http://localhost/api/review-relay/config?locale=${locale}`))
+  const response = await route.fetch(new Request(`http://localhost/api/auto-review-feedback/config?locale=${locale}`))
   expect(response.status).toBe(200)
   return await response.json() as Record<string, unknown>
 }
@@ -200,9 +200,9 @@ async function postNote(
   body: Record<string, unknown>,
   contentType = 'application/json',
 ): Promise<Response> {
-  const route = routes.get('/api/review-relay/note')
+  const route = routes.get('/api/auto-review-feedback/note')
   if (route === undefined) throw new Error('note route missing')
-  return await route.fetch(new Request('http://localhost/api/review-relay/note', {
+  return await route.fetch(new Request('http://localhost/api/auto-review-feedback/note', {
     method: 'POST',
     headers: { 'content-type': contentType },
     body: JSON.stringify(body),
@@ -210,14 +210,14 @@ async function postNote(
 }
 
 async function deliveryOf(routes: Map<string, Route>, sessionId: string, callId: string): Promise<Response> {
-  const route = routes.get('/api/review-relay/delivery')
+  const route = routes.get('/api/auto-review-feedback/delivery')
   if (route === undefined) throw new Error('delivery route missing')
   return await route.fetch(new Request(
-    `http://localhost/api/review-relay/delivery?sessionId=${encodeURIComponent(sessionId)}&callId=${encodeURIComponent(callId)}`,
+    `http://localhost/api/auto-review-feedback/delivery?sessionId=${encodeURIComponent(sessionId)}&callId=${encodeURIComponent(callId)}`,
   ))
 }
 
-describe('host relay integration', () => {
+describe('host feedback integration', () => {
   it('attaches note + verbatim reason + translation to the rejected tool result exactly once', async () => {
     const h = await harness({
       onApproval: async ({ sessionId, callId }) => {
@@ -229,10 +229,10 @@ describe('host relay integration', () => {
           locale: 'zh-CN',
         })
         expect(response.status).toBe(200)
-        const translationRoute = h.routes.get('/api/review-relay/translation')
+        const translationRoute = h.routes.get('/api/auto-review-feedback/translation')
         expect(translationRoute).toBeDefined()
         const translation = await translationRoute!.fetch(new Request(
-          `http://localhost/api/review-relay/translation?sessionId=${encodeURIComponent(sessionId)}&callId=${encodeURIComponent(callId)}&locale=zh-CN`,
+          `http://localhost/api/auto-review-feedback/translation?sessionId=${encodeURIComponent(sessionId)}&callId=${encodeURIComponent(callId)}&locale=zh-CN`,
         ))
         expect(translation.status).toBe(200)
         expect(await translation.json()).toMatchObject({
@@ -247,7 +247,7 @@ describe('host relay integration', () => {
     send(h.agent)
     await waitForIdle(h.ctx, h.agent)
 
-    expect(relayTexts(h.agent)).toEqual([
+    expect(feedbackTexts(h.agent)).toEqual([
       [
         'User note:\n不要删 build/，改用 pnpm clean。',
         'Reviewer reason (verbatim):\nirreversible delete of build/',
@@ -279,7 +279,7 @@ describe('host relay integration', () => {
     const h = await harness({ onApproval: async () => 'cancelled' })
     send(h.agent)
     await waitForIdle(h.ctx, h.agent)
-    expect(relayTexts(h.agent)).toEqual([])
+    expect(feedbackTexts(h.agent)).toEqual([])
     expect(userTexts(h.agent)).toEqual(['go'])
     expect(h.runs()).toBe(0)
   })
@@ -288,7 +288,7 @@ describe('host relay integration', () => {
     const h = await harness({ onApproval: async () => 'allowed-once' })
     send(h.agent)
     await waitForIdle(h.ctx, h.agent)
-    expect(relayTexts(h.agent)).toEqual([])
+    expect(feedbackTexts(h.agent)).toEqual([])
     expect(userTexts(h.agent)).toEqual(['go'])
     expect(h.runs()).toBe(1)
   })
@@ -300,7 +300,7 @@ describe('host relay integration', () => {
     })
     send(h.agent)
     await waitForIdle(h.ctx, h.agent)
-    expect(relayTexts(h.agent)).toEqual([
+    expect(feedbackTexts(h.agent)).toEqual([
       'Reviewer reason (verbatim):\nsensitive exfiltration is never allowed',
     ])
     expect(userTexts(h.agent)).toEqual(['go'])
@@ -314,7 +314,7 @@ describe('host relay integration', () => {
     })
     send(h.agent)
     await waitForIdle(h.ctx, h.agent)
-    expect(relayTexts(h.agent)).toEqual([])
+    expect(feedbackTexts(h.agent)).toEqual([])
     expect(userTexts(h.agent)).toEqual(['go'])
   })
 
@@ -322,7 +322,7 @@ describe('host relay integration', () => {
     const h = await harness({ config: { forwardMode: 'always', translate: false } })
     send(h.agent)
     await waitForIdle(h.ctx, h.agent)
-    expect(relayTexts(h.agent)).toEqual([
+    expect(feedbackTexts(h.agent)).toEqual([
       'Reviewer reason (verbatim):\nirreversible delete of build/',
     ])
     expect(userTexts(h.agent)).toEqual(['go'])
@@ -333,7 +333,7 @@ describe('host relay integration', () => {
     const h = await harness({ config: { forwardMode: 'ask', translate: false } })
     send(h.agent)
     await waitForIdle(h.ctx, h.agent)
-    expect(relayTexts(h.agent)).toEqual([])
+    expect(feedbackTexts(h.agent)).toEqual([])
     expect(userTexts(h.agent)).toEqual(['go'])
   })
 
@@ -348,10 +348,10 @@ describe('host relay integration', () => {
           forward: true,
         })
         expect(response.status).toBe(200)
-        const translationRoute = h.routes.get('/api/review-relay/translation')
+        const translationRoute = h.routes.get('/api/auto-review-feedback/translation')
         expect(translationRoute).toBeDefined()
         const translation = await translationRoute!.fetch(new Request(
-          `http://localhost/api/review-relay/translation?sessionId=${encodeURIComponent(sessionId)}&callId=${encodeURIComponent(callId)}&locale=zh-CN`,
+          `http://localhost/api/auto-review-feedback/translation?sessionId=${encodeURIComponent(sessionId)}&callId=${encodeURIComponent(callId)}&locale=zh-CN`,
         ))
         expect(translation.status).toBe(200)
         expect(await translation.json()).toMatchObject({ status: 'failed', targetLanguage: 'zh-CN' })
@@ -360,9 +360,9 @@ describe('host relay integration', () => {
     })
     send(h.agent)
     await waitForIdle(h.ctx, h.agent)
-    expect(relayTexts(h.agent)).toHaveLength(1)
-    expect(relayTexts(h.agent)[0]).toContain('Reviewer reason (verbatim):\nirreversible delete of build/')
-    expect(relayTexts(h.agent)[0]).not.toContain('Reviewer reason (translated')
+    expect(feedbackTexts(h.agent)).toHaveLength(1)
+    expect(feedbackTexts(h.agent)[0]).toContain('Reviewer reason (verbatim):\nirreversible delete of build/')
+    expect(feedbackTexts(h.agent)[0]).not.toContain('Reviewer reason (translated')
   })
 
   it('skips translation for an already-Chinese reviewer reason', async () => {
@@ -376,10 +376,10 @@ describe('host relay integration', () => {
           forward: true,
         })
         expect(response.status).toBe(200)
-        const translationRoute = h.routes.get('/api/review-relay/translation')
+        const translationRoute = h.routes.get('/api/auto-review-feedback/translation')
         expect(translationRoute).toBeDefined()
         const translation = await translationRoute!.fetch(new Request(
-          `http://localhost/api/review-relay/translation?sessionId=${encodeURIComponent(sessionId)}&callId=${encodeURIComponent(callId)}&locale=zh-CN`,
+          `http://localhost/api/auto-review-feedback/translation?sessionId=${encodeURIComponent(sessionId)}&callId=${encodeURIComponent(callId)}&locale=zh-CN`,
         ))
         expect(translation.status).toBe(200)
         expect(await translation.json()).toMatchObject({ status: 'skipped', targetLanguage: 'zh-CN' })
@@ -390,8 +390,8 @@ describe('host relay integration', () => {
     send(h.agent)
     await waitForIdle(h.ctx, h.agent)
     expect(h.adapter.translationCalls).toBe(0)
-    expect(relayTexts(h.agent)[0]).toContain('该命令会删除 build/ 下的产物。')
-    expect(relayTexts(h.agent)[0]).not.toContain('Reviewer reason (translated')
+    expect(feedbackTexts(h.agent)[0]).toContain('该命令会删除 build/ 下的产物。')
+    expect(feedbackTexts(h.agent)[0]).not.toContain('Reviewer reason (translated')
   })
 
   it('attaches at most once when the same call id is replayed', async () => {
@@ -403,7 +403,7 @@ describe('host relay integration', () => {
     await waitForIdle(h.ctx, h.agent)
     send(h.agent)
     await waitForIdle(h.ctx, h.agent)
-    expect(relayTexts(h.agent)).toHaveLength(1)
+    expect(feedbackTexts(h.agent)).toHaveLength(1)
     expect(h.adapter.main).toBe(4)
   })
 
@@ -423,7 +423,7 @@ describe('host relay integration', () => {
     })
     send(h.agent)
     await waitForIdle(h.ctx, h.agent)
-    expect(relayTexts(h.agent)).toEqual(['User note:\nuse pnpm clean'])
+    expect(feedbackTexts(h.agent)).toEqual(['User note:\nuse pnpm clean'])
   })
 
   it('supports notes on ordinary approvals when opted in', async () => {
@@ -443,7 +443,7 @@ describe('host relay integration', () => {
     })
     send(h.agent)
     await waitForIdle(h.ctx, h.agent)
-    expect(relayTexts(h.agent)).toEqual(['User note:\ngo ahead, but only once'])
+    expect(feedbackTexts(h.agent)).toEqual(['User note:\ngo ahead, but only once'])
   })
 
   it('keeps the legacy synthetic user message behind delivery: inject', async () => {
@@ -452,7 +452,7 @@ describe('host relay integration', () => {
     })
     send(h.agent)
     await waitForIdle(h.ctx, h.agent)
-    expect(relayTexts(h.agent)).toEqual([])
+    expect(feedbackTexts(h.agent)).toEqual([])
     expect(userTexts(h.agent)).toEqual([
       'go',
       'User rejected tool "probe".\n\nReviewer reason (verbatim):\nirreversible delete of build/',

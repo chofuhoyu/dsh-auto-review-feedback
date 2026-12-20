@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { buildRelayMessage, buildToolResultRelay, truncateReviewerReason } from '../../src/shared/template.js'
+import { buildFeedbackMessage, buildToolResultFeedback, truncateReviewerReason } from '../../src/shared/template.js'
 
-describe('tool-result relay template', () => {
+describe('tool-result feedback template', () => {
   it('omits an empty note', () => {
-    expect(buildToolResultRelay({
+    expect(buildToolResultFeedback({
       toolName: 'bash',
       note: '   ',
       reviewerReason: 'delete build/',
@@ -12,7 +12,7 @@ describe('tool-result relay template', () => {
   })
 
   it('omits the reviewer blocks when not forwarding', () => {
-    expect(buildToolResultRelay({
+    expect(buildToolResultFeedback({
       toolName: 'bash',
       note: 'use pnpm clean',
       maxForwardChars: 8000,
@@ -20,7 +20,7 @@ describe('tool-result relay template', () => {
   })
 
   it('includes note, verbatim reason, and translation', () => {
-    expect(buildToolResultRelay({
+    expect(buildToolResultFeedback({
       toolName: 'bash',
       note: 'use pnpm clean',
       reviewerReason: 'delete build/',
@@ -35,7 +35,7 @@ describe('tool-result relay template', () => {
   })
 
   it('omits a translation identical to the verbatim reason', () => {
-    expect(buildToolResultRelay({
+    expect(buildToolResultFeedback({
       toolName: 'bash',
       reviewerReason: 'delete build/',
       translation: 'delete build/',
@@ -44,20 +44,20 @@ describe('tool-result relay template', () => {
     })).toBe('Reviewer reason (verbatim):\ndelete build/')
   })
 
-  it('returns undefined when there is nothing to relay', () => {
-    expect(buildToolResultRelay({ toolName: 'bash', maxForwardChars: 8000 })).toBeUndefined()
+  it('returns undefined when there is nothing to send', () => {
+    expect(buildToolResultFeedback({ toolName: 'bash', maxForwardChars: 8000 })).toBeUndefined()
   })
 
   it('preserves interior whitespace and line breaks exactly', () => {
     const reason = '  first\n\tsecond  '
-    expect(buildToolResultRelay({ toolName: 'bash', reviewerReason: reason, maxForwardChars: 8000 }))
+    expect(buildToolResultFeedback({ toolName: 'bash', reviewerReason: reason, maxForwardChars: 8000 }))
       .toBe(`Reviewer reason (verbatim):\n${reason}`)
   })
 })
 
 describe('legacy user-message template', () => {
   it('keeps the standalone rejection line', () => {
-    expect(buildRelayMessage({
+    expect(buildFeedbackMessage({
       toolName: 'bash',
       note: 'use pnpm clean',
       reviewerReason: 'delete build/',
@@ -69,8 +69,8 @@ describe('legacy user-message template', () => {
     ].join('\n\n'))
   })
 
-  it('returns undefined when there is nothing to relay', () => {
-    expect(buildRelayMessage({ toolName: 'bash', maxForwardChars: 8000 })).toBeUndefined()
+  it('returns undefined when there is nothing to send', () => {
+    expect(buildFeedbackMessage({ toolName: 'bash', maxForwardChars: 8000 })).toBeUndefined()
   })
 })
 

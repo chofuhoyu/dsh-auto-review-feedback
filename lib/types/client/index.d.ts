@@ -1,4 +1,4 @@
-/** Browser half: install the locale/styles and elect the review-relay card. */
+/** Browser half: install the locale/styles and elect the auto-review-feedback card. */
 import type { Context as ClientContext } from '@deepseek-ai/cordis';
 /** Required client services: the slot registry and copy. */
 export declare const inject: string[];

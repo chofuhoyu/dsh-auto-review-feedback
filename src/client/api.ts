@@ -1,7 +1,7 @@
-/** Browser-side calls to the authenticated review-relay routes. */
+/** Browser-side calls to the authenticated auto-review-feedback routes. */
 import type { NoteRequest, PublicConfig, TranslationView } from '../shared/types.js'
 
-const BASE = 'api/review-relay'
+const BASE = 'api/auto-review-feedback'
 
 /** Document-relative endpoint URL (the served shell owns the mount base). */
 export function endpoint(path: string): string {

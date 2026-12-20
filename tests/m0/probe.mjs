@@ -144,11 +144,11 @@ async function rejectedScenario() {
       // Do NOT append from inside the approval listener: approval/decided has
       // not been committed yet, and session append cannot reenter publication.
       // Stage the message by callId and deliver after the tool result commits.
-      pendingDeliveries.set(String(request.callId), 'relay probe: user rejected and explained')
+      pendingDeliveries.set(String(request.callId), 'feedback probe: user rejected and explained')
     }
     return outcome
   }, true)
-  // The interactive answerer stands in for the official remote approval relay.
+  // The interactive answerer stands in for the official remote approval path.
   ctx.on('approval/request', () => Promise.resolve('rejected'))
   // Deliver only after the matching tool/result is committed. The session/event
   // publication guard forbids appending here, so hop a microtask: it still runs
@@ -185,7 +185,7 @@ async function rejectedScenario() {
   const toolResult = events.find(event => event.type === 'tool/result')
   const injected = events.find(event => event.type === 'user/message'
     && event.data.source.kind === 'user'
-    && event.data.content.some(block => block.type === 'text' && block.text.startsWith('relay probe')))
+    && event.data.content.some(block => block.type === 'text' && block.text.startsWith('feedback probe')))
 
   check('observer saw full request fields', observed?.toolName === 'probe'
     && observed?.callId !== undefined
@@ -199,7 +199,7 @@ async function rejectedScenario() {
     === 'Auto review denied tool "probe": irreversible delete of build/')
   const splice = events.find(event => event.type === 'agent/inbox/spliced'
     && event.data.inserted.some(message => message.content.some(block => block.type === 'text'
-      && block.text.startsWith('relay probe'))))
+      && block.text.startsWith('feedback probe'))))
   check('inbox splice is committed after approval/decided', splice !== undefined
     && decided[0] !== undefined && decided[0].seq < splice.seq, {
     decided: decided[0]?.seq, splice: splice?.seq,
@@ -218,7 +218,7 @@ async function rejectedScenario() {
     const messages = adapter.requests[1]?.messages ?? []
     const resultIndex = messages.findIndex(message => message.role === 'tool')
     const injectIndex = messages.findIndex(message => message.content.some(block => block.type === 'text'
-      && block.text.startsWith('relay probe')))
+      && block.text.startsWith('feedback probe')))
     return resultIndex >= 0 && injectIndex > resultIndex
   })(), adapter.requests.map(request => request.messages.map(message => message.role)))
   check('rejected tool result is still the denial text', toolResult?.type === 'tool/result'

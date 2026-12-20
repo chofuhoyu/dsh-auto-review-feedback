@@ -8,11 +8,11 @@ log for failures.
 
 1. Install:
    ```sh
-   dsh plugin --profile web add git+https://github.com/chofuhoyu/dsh-review-relay.git
+   dsh plugin --profile web add git+https://github.com/chofuhoyu/dsh-auto-review-feedback.git
    ```
 2. Restart the Web UI and confirm the row:
    ```sh
-   dsh --profile web --dump-config | grep -A2 review-relay
+   dsh --profile web --dump-config | grep -A2 auto-review-feedback
    ```
 3. Enable Auto review (permission preset **Auto**) and open a session.
 4. Trigger a medium-risk denial, for example ask the agent to delete a
@@ -28,14 +28,14 @@ log for failures.
 | AC-3 | Type “不要删 build/，改用 pnpm clean”, reject | The denied tool result contains one appended block with that note; no user message; the result remains an error. |
 | AC-4 | Keep forwarding checked, reject | The appended tool-result block contains the reviewer reason verbatim (compare with `approval/asked.reason`). |
 | AC-5 | Configure a very short `translationTimeoutMs` (or an invalid translation route), reject | Card stays usable; original + “translation failed”; the appended block has the original reason only. |
-| AC-6 | Use a Chinese reviewer reason (custom pattern / fixture) | No translation request; the original Chinese reason is shown and relayed. |
-| AC-7 | Disable Auto review, trigger an ordinary bash approval | Official card unchanged; no plugin relay or error. |
+| AC-6 | Use a Chinese reviewer reason (custom pattern / fixture) | No translation request; the original Chinese reason is shown and forwarded. |
+| AC-7 | Disable Auto review, trigger an ordinary bash approval | Official card unchanged; no plugin feedback or error. |
 | AC-8 | Close all Web clients, trigger a review ask | Official/fallback path completes; approval does not hang. |
 | AC-9 | After a rejection, restart Host and reopen the session | Session loads; no unknown-event error; the appended block is still in the tool result. |
-| AC-10 | Replay/duplicate the same reject (or reload before answering) | At most one appended relay block for the call. |
-| AC-11 | Click Allow once | No relay block added; note (if typed) discarded. |
-| AC-12 | Reject when the agent has already gone idle | The relay block is part of the tool result and is present when the agent next runs. |
-| AC-13 | Switch UI language zh ↔ en | All card copy switches; relay template labels stay English by contract. |
+| AC-10 | Replay/duplicate the same reject (or reload before answering) | At most one appended feedback block for the call. |
+| AC-11 | Click Allow once | No feedback block added; note (if typed) discarded. |
+| AC-12 | Reject when the agent has already gone idle | The feedback block is part of the tool result and is present when the agent next runs. |
+| AC-13 | Switch UI language zh ↔ en | All card copy switches; feedback template labels stay English by contract. |
 | AC-14 | Paste a note longer than `noteMaxChars` | Counter/error visible; reject action blocked for the note form; explicit “Reject without a note” remains available after a submit error. |
 
 ## Additional checks
@@ -51,7 +51,7 @@ log for failures.
   should dispose its chain entry and the official card should appear.
 - Configure `forwardOnDirectDeny: true` and trigger a high-risk direct denial:
   the denied tool result gains a block with the structured reviewer reason (no extra user message).
-- Inspect `GET /api/review-relay/delivery?sessionId=…&callId=…` after a reject:
+- Inspect `GET /api/auto-review-feedback/delivery?sessionId=…&callId=…` after a reject:
   it should move from `pending` to `delivered`; a forced failure should show the
   error toast within the six-second watch window.
 - Set `delivery: inject` (legacy) and repeat AC-3: the old standalone user

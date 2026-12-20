@@ -78,7 +78,7 @@ describe('client apply', () => {
     const { ctx, registrations } = fakeContext()
     apply(ctx)
     await settle()
-    expect(registrations.some(entry => entry.options['name'] === 'shell.overlay' && entry.options['id'] === 'review-relay.toast')).toBe(true)
+    expect(registrations.some(entry => entry.options['name'] === 'shell.overlay' && entry.options['id'] === 'auto-review-feedback.toast')).toBe(true)
     const entry = registrations.find(entry => entry.options['name'] === 'conversation.composer')
     expect(entry).toBeDefined()
     expect(entry!.options).toMatchObject({ name: 'conversation.composer', priority: 0, locale: NS })

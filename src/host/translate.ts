@@ -181,7 +181,7 @@ export class TranslationService {
 
   /** Cancel every active translation and clear cached/queued state. */
   clear(): void {
-    for (const controller of this.controllers) controller.abort(new Error('review-relay disposed'))
+    for (const controller of this.controllers) controller.abort(new Error('auto-review-feedback disposed'))
     this.controllers.clear()
     this.inflight.clear()
     this.cache.clear()
@@ -211,10 +211,10 @@ export class TranslationService {
     } catch (error: unknown) {
       if (controller.signal.aborted) {
         const disposed = controller.signal.reason instanceof Error
-          && controller.signal.reason.message === 'review-relay disposed'
+          && controller.signal.reason.message === 'auto-review-feedback disposed'
         return { status: 'failed', reason: request.signal?.aborted === true || disposed ? 'aborted' : 'timeout' }
       }
-      this.runtime.logger.warn(`review-relay: translation failed: ${error instanceof Error ? error.message : String(error)}`)
+      this.runtime.logger.warn(`auto-review-feedback: translation failed: ${error instanceof Error ? error.message : String(error)}`)
       return { status: 'failed', reason: 'provider' }
     } finally {
       clearTimeout(timer)
@@ -257,7 +257,7 @@ export class TranslationService {
   private warnTranslatorMissing(): void {
     if (this.warnedMissingTranslator) return
     this.warnedMissingTranslator = true
-    this.runtime.logger.warn('review-relay: translationProvider="translator" but no translator service is mounted; falling back to llm')
+    this.runtime.logger.warn('auto-review-feedback: translationProvider="translator" but no translator service is mounted; falling back to llm')
   }
 
   private async translateViaLlm(

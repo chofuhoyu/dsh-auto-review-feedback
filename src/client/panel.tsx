@@ -6,12 +6,12 @@ import type { TranslationView } from '../shared/types.js'
 import type { ApprovalLike, MatchedApproval } from './select.js'
 import { forwardForced, forwardVisible, initialForward } from './select.js'
 import { fetchTranslation, submitNote } from './api.js'
-import { showRelayToast } from './toast.js'
+import { showFeedbackToast } from './toast.js'
 import { watchDelivery } from './delivery-watch.js'
 import type { PublicConfig } from '../shared/types.js'
 
 /** Injection seat supplied by the chain registration. */
-export interface ReviewRelayInjected {
+export interface AutoReviewFeedbackInjected {
   readonly config: PublicConfig
   readonly getLocale: () => string
   readonly resolveReason: (reason: NonNullable<ApprovalLike['displayReason']>) => string
@@ -22,9 +22,9 @@ export interface ReviewRelayInjected {
  * composer standard props; this narrower parameter is deliberately compatible
  * so the card does not depend on unrelated standard seats.
  */
-export interface ReviewRelayPanelProps extends ReviewRelayInjected {
+export interface AutoReviewFeedbackPanelProps extends AutoReviewFeedbackInjected {
   readonly matched: MatchedApproval
-  readonly t: TranslateNS<'review-relay'>
+  readonly t: TranslateNS<'auto-review-feedback'>
   readonly useChat?: UseChat | undefined
 }
 
@@ -42,10 +42,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function noteId(key: string): string {
-  return `review-relay-note-${key.replace(/[^A-Za-z0-9_-]/g, '-')}`
+  return `auto-review-feedback-note-${key.replace(/[^A-Za-z0-9_-]/g, '-')}`
 }
 
-function formatError(error: SubmitError, config: PublicConfig, t: ReviewRelayPanelProps['t']): string {
+function formatError(error: SubmitError, config: PublicConfig, t: AutoReviewFeedbackPanelProps['t']): string {
   switch (error.code) {
     case 'note-too-long':
       return t('noteTooLong', { max: String(config.noteMaxChars) })
@@ -66,7 +66,7 @@ function formatError(error: SubmitError, config: PublicConfig, t: ReviewRelayPan
  * @param props - chain-matched approval and injected config/locale helpers.
  * @returns the approval card.
  */
-export function ReviewRelayPanel(props: ReviewRelayPanelProps): ReactNode {
+export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): ReactNode {
   const { approval, review } = props.matched
   const [busy, setBusy] = useState<'allow' | 'reject' | null>(null)
   const [note, setNote] = useState('')
@@ -183,9 +183,9 @@ export function ReviewRelayPanel(props: ReviewRelayPanelProps): ReactNode {
     setError(null)
     const noteText = withNote && noteVisible ? note : ''
     const forwardChoice = withNote && canForward && forward
-    const relayed = noteText.trim() !== '' || forwardChoice
+    const feedbackSent = noteText.trim() !== '' || forwardChoice
     try {
-      if (relayed) {
+      if (feedbackSent) {
         const result = await submitNote({
           sessionId: approval.sessionId,
           callId: approval.callId ?? '',
@@ -200,8 +200,8 @@ export function ReviewRelayPanel(props: ReviewRelayPanelProps): ReactNode {
       }
       await approval.answer('rejected')
       setSettled(true)
-      if (relayed) {
-        showRelayToast(props.t('relayed'))
+      if (feedbackSent) {
+        showFeedbackToast(props.t('feedbackSent'))
         if (approval.callId !== undefined) watchDelivery(approval.sessionId, approval.callId, props.t)
       }
     } catch {
@@ -249,24 +249,24 @@ export function ReviewRelayPanel(props: ReviewRelayPanelProps): ReactNode {
   return (
     <div
       ref={root}
-      className="rr-root"
+      className="arf-root"
       role="group"
       aria-label={props.t('dialog.aria')}
       aria-busy={busy !== null}
-      data-review-relay-card={approval.key}
+      data-auto-review-feedback-card={approval.key}
       tabIndex={0}
       onKeyDown={keydown}
       onKeyUpCapture={() => { compositionEnded.current = false }}
       onCompositionStartCapture={() => { composing.current = true }}
       onCompositionEndCapture={() => { composing.current = false; compositionEnded.current = true }}
     >
-      <div className="rr-head">
-        <span className="rr-dot" aria-hidden="true" />
-        <span className="rr-title">{review === null ? props.t('title.plain') : props.t('title.review')}</span>
-        <span className="rr-waiting">{busy === null ? props.t('waiting') : props.t('submitting')}</span>
+      <div className="arf-head">
+        <span className="arf-dot" aria-hidden="true" />
+        <span className="arf-title">{review === null ? props.t('title.plain') : props.t('title.review')}</span>
+        <span className="arf-waiting">{busy === null ? props.t('waiting') : props.t('submitting')}</span>
       </div>
-      <div className="rr-meta">
-        <span className="rr-tool">{props.t('tool')}: {approval.toolName}</span>
+      <div className="arf-meta">
+        <span className="arf-tool">{props.t('tool')}: {approval.toolName}</span>
         {approval.callId !== undefined && approval.callId !== ''
           ? <span>{props.t('call', { id: approval.callId.slice(-8) })}</span>
           : null}
@@ -276,43 +276,43 @@ export function ReviewRelayPanel(props: ReviewRelayPanelProps): ReactNode {
         ? <CommandDetail callId={approval.callId ?? ''} useChat={props.useChat} label={props.t('command')} />
         : null}
 
-      <div className="rr-section">
-        <div className="rr-section-head">
-          <span className="rr-label">{review === null ? props.t('approvalReason') : props.t('reviewerReason')}</span>
+      <div className="arf-section">
+        <div className="arf-section-head">
+          <span className="arf-label">{review === null ? props.t('approvalReason') : props.t('reviewerReason')}</span>
           {review !== null && translated !== undefined && props.config.showOriginal
             ? (
-              <button type="button" className="rr-toggle" onClick={() => { setShowOriginalText((value) => !value) }}>
+              <button type="button" className="arf-toggle" onClick={() => { setShowOriginalText((value) => !value) }}>
                 {showOriginalText ? props.t('hideOriginal') : props.t('showOriginal')}
               </button>
             )
             : null}
         </div>
-        <div className="rr-reason" data-review-relay-reason="">{displayedReason}</div>
-        {review !== null && translation.status === 'loading' ? <div className="rr-status">{props.t('translating')}</div> : null}
-        {review !== null && translation.status === 'failed' ? <div className="rr-status">{props.t('translationFailed')}</div> : null}
+        <div className="arf-reason" data-auto-review-feedback-reason="">{displayedReason}</div>
+        {review !== null && translation.status === 'loading' ? <div className="arf-status">{props.t('translating')}</div> : null}
+        {review !== null && translation.status === 'failed' ? <div className="arf-status">{props.t('translationFailed')}</div> : null}
         {review !== null && translation.status === 'ok' && props.config.translate
-          ? <div className="rr-privacy">{props.t('translationPrivacy')}</div>
+          ? <div className="arf-privacy">{props.t('translationPrivacy')}</div>
           : null}
       </div>
 
       {noteVisible
         ? (
-          <div className="rr-note">
-            <label className="rr-label" htmlFor={noteId(approval.key)}>{props.t('noteLabel')}</label>
+          <div className="arf-note">
+            <label className="arf-label" htmlFor={noteId(approval.key)}>{props.t('noteLabel')}</label>
             <textarea
               id={noteId(approval.key)}
-              className="rr-textarea"
+              className="arf-textarea"
               value={note}
               placeholder={props.t('notePlaceholder')}
               disabled={!editable}
               rows={3}
               onChange={(event) => { setNote(event.target.value) }}
             />
-            <div className="rr-row">
-              <span className="rr-counter" data-over={noteTooLong}>{props.t('noteCounter', { count: String(note.length), max: String(props.config.noteMaxChars) })}</span>
+            <div className="arf-row">
+              <span className="arf-counter" data-over={noteTooLong}>{props.t('noteCounter', { count: String(note.length), max: String(props.config.noteMaxChars) })}</span>
             </div>
             {noteTooLong
-              ? <div className="rr-error" role="alert">{props.t('noteTooLong', { max: String(props.config.noteMaxChars) })}</div>
+              ? <div className="arf-error" role="alert">{props.t('noteTooLong', { max: String(props.config.noteMaxChars) })}</div>
               : null}
           </div>
         )
@@ -320,7 +320,7 @@ export function ReviewRelayPanel(props: ReviewRelayPanelProps): ReactNode {
 
       {canForward
         ? (
-          <label className="rr-check">
+          <label className="arf-check">
             <input
               type="checkbox"
               checked={forward}
@@ -334,15 +334,15 @@ export function ReviewRelayPanel(props: ReviewRelayPanelProps): ReactNode {
 
       {error !== null
         ? (
-          <div className="rr-error" role="alert">
+          <div className="arf-error" role="alert">
             <span>{formatError(error, props.config, props.t)}</span>
             {error.code !== 'note-too-long'
               ? (
                 <>
-                  <button type="button" className="rr-btn rr-btn-ghost" disabled={!editable} onClick={() => { setError(null); void reject(true) }}>
+                  <button type="button" className="arf-btn arf-btn-ghost" disabled={!editable} onClick={() => { setError(null); void reject(true) }}>
                     {props.t('retry')}
                   </button>
-                  <button type="button" className="rr-btn rr-btn-ghost" disabled={!editable} onClick={() => { setError(null); void rejectWithoutNote() }}>
+                  <button type="button" className="arf-btn arf-btn-ghost" disabled={!editable} onClick={() => { setError(null); void rejectWithoutNote() }}>
                     {props.t('rejectWithoutNote')}
                   </button>
                 </>
@@ -353,14 +353,14 @@ export function ReviewRelayPanel(props: ReviewRelayPanelProps): ReactNode {
         : null}
 
       {!editable && busy === null
-        ? <div className="rr-status">{aborted ? props.t('cancelled') : props.t('alreadySettled')}</div>
+        ? <div className="arf-status">{aborted ? props.t('cancelled') : props.t('alreadySettled')}</div>
         : null}
 
-      <div className="rr-actions">
-        <button type="button" className="rr-btn rr-btn-outline" disabled={!editable} onClick={() => { void allow() }}>
+      <div className="arf-actions">
+        <button type="button" className="arf-btn arf-btn-outline" disabled={!editable} onClick={() => { void allow() }}>
           {busy === 'allow' ? props.t('submitting') : props.t('allowOnce')}
         </button>
-        <button type="button" className="rr-btn rr-btn-primary" disabled={!editable || noteTooLong} onClick={() => { void reject(true) }}>
+        <button type="button" className="arf-btn arf-btn-primary" disabled={!editable || noteTooLong} onClick={() => { void reject(true) }}>
           {rejectLabel}
         </button>
       </div>
@@ -390,8 +390,8 @@ function CommandDetail({ callId, useChat, label }: {
   })
   if (command === undefined || command === '') return null
   return (
-    <div className="rr-section rr-command">
-      <div className="rr-label">{label}</div>
+    <div className="arf-section arf-command">
+      <div className="arf-label">{label}</div>
       <pre>{command}</pre>
     </div>
   )

@@ -17,7 +17,7 @@ import ApprovalService from '@deepseek-ai/dsh-user-approval'
 import PermissionPresetService, { AUTO_PRESET } from '@deepseek-ai/dsh-permission-presets'
 import * as AutoReview from '@deepseek-ai/dsh-experimental-auto-review'
 import LlmRuntime from '@deepseek-ai/dsh-llm'
-import * as ReviewRelay from '../../src/index.js'
+import * as AutoReviewFeedback from '../../src/index.js'
 
 const contexts: Context[] = []
 
@@ -71,7 +71,7 @@ async function reviewHarness() {
   await ctx.plugin(PermissionPresetService, { presets: PRESETS, defaultPreset: 'workspace-write' })
   ctx.llm.registerAdapter(['review'], new ReviewAdapter())
   await ctx.plugin(AutoReview)
-  await ctx.plugin(ReviewRelay, { forwardMode: 'always', translate: false })
+  await ctx.plugin(AutoReviewFeedback, { forwardMode: 'always', translate: false })
   contexts.push(ctx)
   return ctx
 }
@@ -95,7 +95,7 @@ function stubAgent(session: Session, injected: string[]): Agent {
 describe('real auto-review integration', () => {
   it('recognizes the shipped ask and attaches its verbatim reviewer reason', async () => {
     const ctx = await reviewHarness()
-    const session = ctx.sessions.create(SessionId('auto-review-relay'), { meta: { cwd: '/workspace' } })
+    const session = ctx.sessions.create(SessionId('auto-review-feedback'), { meta: { cwd: '/workspace' } })
     ctx.permissionPresets.set(session, AUTO_PRESET)
     const injected: string[] = []
     const agent = stubAgent(session, injected)
@@ -109,7 +109,7 @@ describe('real auto-review integration', () => {
     })
     session.append('turn/start', { turn: 1 })
     session.append('step/start', { turn: 1, step: 1 })
-    const callId = ToolCallId('auto-review-relay-call')
+    const callId = ToolCallId('auto-review-feedback-call')
     session.append('assistant/message', {
       turn: 1,
       step: 1,

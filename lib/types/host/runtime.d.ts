@@ -7,7 +7,7 @@ export type DeliveryState = 'pending' | 'delivered' | 'failed';
 /** Concrete delivery destination after resolving the configured mode. */
 export type DeliveryTarget = 'tool-result' | 'inject' | 'followup';
 /**
- * Resolve where a prepared relay text goes.
+ * Resolve where prepared feedback text goes.
  *
  * `tool-result` appends to the rejected call's own result. `auto` is kept as a
  * deprecated alias for that default. `inject` and `followup` preserve the
@@ -16,8 +16,8 @@ export type DeliveryTarget = 'tool-result' | 'inject' | 'followup';
  * @returns the concrete destination.
  */
 export declare function resolveDeliveryTarget(configured: DeliveryMode): DeliveryTarget;
-/** Host-only relay runtime. */
-export declare class ReviewRelayRuntime {
+/** Host-only feedback runtime. */
+export declare class AutoReviewFeedbackRuntime {
     private readonly ctx;
     private readonly config;
     private readonly translator;
@@ -48,26 +48,26 @@ export declare class ReviewRelayRuntime {
      * fail any tool-result enrichment that never reached post-execute.
      */
     private readonly onSessionEvent;
-    /** Legacy path: relay a final Auto review denial that never asked the user. */
-    private maybeRelayDirectDeny;
+    /** Legacy path: forward a final Auto review denial that never asked the user. */
+    private maybeForwardDirectDeny;
     /**
-     * Append a staged relay to the rejected call's own result. This runs before
+     * Append staged feedback to the rejected call's own result. This runs before
      * the tool result is materialized and appended to the Session, so the model
      * sees the note at tool priority and the conversation shows no synthetic
      * user message.
      */
     private readonly onPostExecute;
-    /** Match one staged relay to this call and fold it onto the result content. */
+    /** Match one staged feedback to this call and fold it onto the result content. */
     private enrichPostExecute;
-    /** Take the oldest no-callId relay staged for this session/tool, if any. */
+    /** Take the oldest no-callId feedback staged for this session/tool, if any. */
     private takeToolEnrichment;
     /** Append one text block while preserving the downstream decision. */
-    private appendRelay;
+    private appendFeedback;
     /** Attach the structured reason of a final Auto review denial that never asked. */
     private enrichDirectDeny;
-    /** Drop queued relays for a closed turn and surface their failure. */
+    /** Drop queued feedback for a closed turn and surface their failure. */
     private failPendingEnrichments;
-    /** Queue one relay for the next matching rejected result. */
+    /** Queue one feedback for the next matching rejected result. */
     private stageEnrichment;
     private stageDelivery;
     private deliver;

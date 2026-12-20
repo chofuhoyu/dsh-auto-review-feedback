@@ -2,7 +2,7 @@
 import z from '@deepseek-ai/schemastery';
 import type { DeliveryMode, ForwardMode, PublicConfig, TranslationProvider } from '../shared/types.js';
 /** Resolved plugin configuration. */
-export interface ReviewRelayConfig {
+export interface AutoReviewFeedbackConfig {
     enabled: boolean;
     reviewerReasonPattern: string;
     noteEnabled: boolean;
@@ -22,11 +22,11 @@ export interface ReviewRelayConfig {
     forwardOnDirectDeny: boolean;
 }
 /** Validated configuration plus the compiled recognition pattern. */
-export interface ResolvedConfig extends ReviewRelayConfig {
+export interface ResolvedConfig extends AutoReviewFeedbackConfig {
     readonly pattern: RegExp;
 }
 /** Schemastery schema shown by `Config.listConfigs` and enforced by the Loader. */
-export declare const Config: z<Partial<ReviewRelayConfig>, ReviewRelayConfig>;
+export declare const Config: z<Partial<AutoReviewFeedbackConfig>, AutoReviewFeedbackConfig>;
 /**
  * Validate raw config and compile the recognition pattern once.
  * @param raw - raw Loader config (or a resolved object after a reload).
@@ -47,11 +47,11 @@ export declare function normalizeLocale(value: string | undefined | null): strin
  * @param clientLocale - locale reported by the browser, when available.
  * @returns a concrete target language tag.
  */
-export declare function resolveTargetLanguage(config: ReviewRelayConfig, clientLocale?: string | undefined): string;
+export declare function resolveTargetLanguage(config: AutoReviewFeedbackConfig, clientLocale?: string | undefined): string;
 /**
  * Project the public, client-safe config.
  * @param config - validated config.
  * @param resolvedTargetLanguage - effective target for this request.
- * @returns the body of `GET /api/review-relay/config`.
+ * @returns the body of `GET /api/auto-review-feedback/config`.
  */
-export declare function publicConfig(config: ReviewRelayConfig, resolvedTargetLanguage: string): PublicConfig;
+export declare function publicConfig(config: AutoReviewFeedbackConfig, resolvedTargetLanguage: string): PublicConfig;

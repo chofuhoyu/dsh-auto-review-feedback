@@ -5,7 +5,7 @@ import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots';
 import type { ApprovalLike, MatchedApproval } from './select.js';
 import type { PublicConfig } from '../shared/types.js';
 /** Injection seat supplied by the chain registration. */
-export interface ReviewRelayInjected {
+export interface AutoReviewFeedbackInjected {
     readonly config: PublicConfig;
     readonly getLocale: () => string;
     readonly resolveReason: (reason: NonNullable<ApprovalLike['displayReason']>) => string;
@@ -15,9 +15,9 @@ export interface ReviewRelayInjected {
  * composer standard props; this narrower parameter is deliberately compatible
  * so the card does not depend on unrelated standard seats.
  */
-export interface ReviewRelayPanelProps extends ReviewRelayInjected {
+export interface AutoReviewFeedbackPanelProps extends AutoReviewFeedbackInjected {
     readonly matched: MatchedApproval;
-    readonly t: TranslateNS<'review-relay'>;
+    readonly t: TranslateNS<'auto-review-feedback'>;
     readonly useChat?: UseChat | undefined;
 }
 /**
@@ -26,4 +26,4 @@ export interface ReviewRelayPanelProps extends ReviewRelayInjected {
  * @param props - chain-matched approval and injected config/locale helpers.
  * @returns the approval card.
  */
-export declare function ReviewRelayPanel(props: ReviewRelayPanelProps): ReactNode;
+export declare function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): ReactNode;

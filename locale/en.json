@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Review Relay",
-    "description": "Relay Auto review rejection reasons and your note back into the working agent."
+    "title": "Auto review feedback",
+    "description": "Return Auto review rejection reasons and your note to the working agent."
   }
 }

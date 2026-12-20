@@ -1,7 +1,7 @@
 /** Build the browser half as the module-loader closure-factory artifact DSH expects. */
 import { build } from 'esbuild'
 
-const id = 'dsh-review-relay'
+const id = 'dsh-auto-review-feedback'
 
 await build({
   entryPoints: ['src/client/index.tsx'],

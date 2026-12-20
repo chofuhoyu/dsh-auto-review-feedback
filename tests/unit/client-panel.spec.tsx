@@ -2,10 +2,10 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { PublicConfig } from '../../src/shared/types.js'
-import type { ReviewRelayPanelProps } from '../../src/client/panel.js'
-import { ReviewRelayPanel } from '../../src/client/panel.js'
+import type { AutoReviewFeedbackPanelProps } from '../../src/client/panel.js'
+import { AutoReviewFeedbackPanel } from '../../src/client/panel.js'
 import type { MatchedApproval } from '../../src/client/select.js'
-import { en, type ReviewRelayKey } from '../../src/client/locales.js'
+import { en, type AutoReviewFeedbackKey } from '../../src/client/locales.js'
 
 const baseConfig: PublicConfig = {
   protocol: 1,
@@ -26,7 +26,7 @@ const baseConfig: PublicConfig = {
   reviewerReasonPattern: '^Auto review denied tool "(?<tool>[^"]+)"(?:: (?<reason>[\\s\\S]+))?$',
 }
 
-function t(key: ReviewRelayKey, params?: Record<string, unknown>): string {
+function t(key: AutoReviewFeedbackKey, params?: Record<string, unknown>): string {
   let text: string = en[key]
   for (const [name, value] of Object.entries(params ?? {})) {
     text = text.replaceAll(`{${name}}`, String(value))
@@ -55,8 +55,8 @@ function matched(overrides: Partial<MatchedApproval['approval']> = {}, review = 
   }
 }
 
-function render(overrides: Partial<ReviewRelayPanelProps> = {}): string {
-  const props: ReviewRelayPanelProps = {
+function render(overrides: Partial<AutoReviewFeedbackPanelProps> = {}): string {
+  const props: AutoReviewFeedbackPanelProps = {
     matched: matched(),
     config: baseConfig,
     getLocale: () => 'zh-CN',
@@ -64,10 +64,10 @@ function render(overrides: Partial<ReviewRelayPanelProps> = {}): string {
     t,
     ...overrides,
   }
-  return renderToStaticMarkup(createElement(ReviewRelayPanel, props))
+  return renderToStaticMarkup(createElement(AutoReviewFeedbackPanel, props))
 }
 
-describe('review relay panel', () => {
+describe('auto review feedback panel', () => {
   it('renders the reason, note, forward choice, and both actions', () => {
     const html = render()
     expect(html).toContain('Auto review denied this call')

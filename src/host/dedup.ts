@@ -1,4 +1,4 @@
-/** Exactly-once bookkeeping for relay deliveries. */
+/** Exactly-once bookkeeping for feedback deliveries. */
 import { createHash } from 'node:crypto'
 
 /** Stable delivery key: exact tool call when present, otherwise a bounded hash. */
@@ -25,7 +25,7 @@ interface Entry {
   readonly at: number
 }
 
-/** Bounded, TTL-based set used to keep a rejection from being relayed twice. */
+/** Bounded, TTL-based set used to keep a rejection from being sent twice. */
 export class DeliveredSet {
   private readonly entries = new Map<string, Entry>()
 

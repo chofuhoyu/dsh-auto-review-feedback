@@ -6,7 +6,7 @@ import type { PostToolDecision, ToolExecution, ToolExecutionResult } from '@deep
 import type { ApprovalOutcome, ApprovalRequestEvent } from '@deepseek-ai/dsh-user-approval/types'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { DeliveryMode, PublicConfig, TranslationView } from '../shared/types.js'
-import { buildRelayMessage, buildToolResultRelay, truncateReviewerReason } from '../shared/template.js'
+import { buildFeedbackMessage, buildToolResultFeedback, truncateReviewerReason } from '../shared/template.js'
 import { parseReviewAsk } from '../shared/parse.js'
 import type { ResolvedConfig } from './config.js'
 import { normalizeLocale, publicConfig, resolveTargetLanguage } from './config.js'
@@ -44,7 +44,7 @@ interface PendingDelivery {
   readonly at: number
 }
 
-/** One prepared relay waiting to be appended to a rejected tool result. */
+/** One prepared feedback waiting to be appended to a rejected tool result. */
 interface PendingEnrichment {
   readonly sessionId: string
   readonly callId: string | undefined
@@ -79,7 +79,7 @@ interface ConnectionLike {
 const PENDING_TTL_MS = 60 * 60 * 1000
 
 /**
- * Resolve where a prepared relay text goes.
+ * Resolve where prepared feedback text goes.
  *
  * `tool-result` appends to the rejected call's own result. `auto` is kept as a
  * deprecated alias for that default. `inject` and `followup` preserve the
@@ -102,8 +102,8 @@ function isRejectionResult(result: Readonly<ToolExecutionResult>, toolName: stri
     && result.error?.message.startsWith(`the user rejected tool "${toolName}"`) === true
 }
 
-/** Host-only relay runtime. */
-export class ReviewRelayRuntime {
+/** Host-only feedback runtime. */
+export class AutoReviewFeedbackRuntime {
   private readonly translator: TranslationService
   private readonly delivered = new DeliveredSet()
   private readonly pendingReviews = new Map<string, PendingReview>()
@@ -134,9 +134,9 @@ export class ReviewRelayRuntime {
     this.ctx.on('tools/post-execute', this.onPostExecute)
     this.ctx.on('session/event', this.onSessionEvent)
     this.ctx.inject(['connection'], (scope) => { this.installHttp(scope) })
-    this.ctx.effect(() => () => { this.dispose() }, 'review-relay: dispose')
+    this.ctx.effect(() => () => { this.dispose() }, 'auto-review-feedback: dispose')
     this.ctx.logger.info(
-      `review-relay: active (forwardMode=${this.config.forwardMode}, delivery=${this.config.delivery}, translation=${this.config.translate ? this.config.translationProvider : 'off'})`,
+      `auto-review-feedback: active (forwardMode=${this.config.forwardMode}, delivery=${this.config.delivery}, translation=${this.config.translate ? this.config.translationProvider : 'off'})`,
     )
   }
 
@@ -196,10 +196,10 @@ export class ReviewRelayRuntime {
         }
         const target = resolveDeliveryTarget(this.config.delivery)
         if (target === 'tool-result') {
-          const text = buildToolResultRelay(input)
+          const text = buildToolResultFeedback(input)
           if (text !== undefined) this.stageEnrichment(sessionId, undefined, request.toolName, text, parsed.reason)
         } else {
-          const text = buildRelayMessage(input)
+          const text = buildFeedbackMessage(input)
           if (text !== undefined) {
             this.stageDelivery(request.agent, sessionId, request.toolName, parsed.reason, undefined, text)
           }
@@ -271,12 +271,12 @@ export class ReviewRelayRuntime {
     }
     const target = resolveDeliveryTarget(this.config.delivery)
     if (target === 'tool-result') {
-      const text = buildToolResultRelay(input)
+      const text = buildToolResultFeedback(input)
       if (text === undefined) return outcome
       this.stageEnrichment(sessionId, callId, settled.toolName, text)
       return outcome
     }
-    const text = buildRelayMessage(input)
+    const text = buildFeedbackMessage(input)
     if (text === undefined) return outcome
     this.stageDelivery(settled.agent, sessionId, settled.toolName, reviewerReason, callId, text)
     return outcome
@@ -295,7 +295,7 @@ export class ReviewRelayRuntime {
         const key = this.pendingKey(sessionId, callId)
         if (this.pendingEnrichments.delete(key)) {
           this.recordDelivery(sessionId, callId, 'failed')
-          this.ctx.logger.warn('review-relay: tool result committed without relay enrichment')
+          this.ctx.logger.warn('auto-review-feedback: tool result committed without feedback enrichment')
         }
         return
       }
@@ -306,7 +306,7 @@ export class ReviewRelayRuntime {
         queueMicrotask(() => { this.deliver(delivery) })
         return
       }
-      this.maybeRelayDirectDeny(session, event.data, callId)
+      this.maybeForwardDirectDeny(session, event.data, callId)
       return
     }
     if (event.type === 'turn/end') {
@@ -318,8 +318,8 @@ export class ReviewRelayRuntime {
     }
   }
 
-  /** Legacy path: relay a final Auto review denial that never asked the user. */
-  private maybeRelayDirectDeny(
+  /** Legacy path: forward a final Auto review denial that never asked the user. */
+  private maybeForwardDirectDeny(
     session: Session,
     data: Extract<SessionEvent, { type: 'tool/result' }>['data'],
     callId: string,
@@ -347,7 +347,7 @@ export class ReviewRelayRuntime {
   }
 
   /**
-   * Append a staged relay to the rejected call's own result. This runs before
+   * Append staged feedback to the rejected call's own result. This runs before
    * the tool result is materialized and appended to the Session, so the model
    * sees the note at tool priority and the conversation shows no synthetic
    * user message.
@@ -364,13 +364,13 @@ export class ReviewRelayRuntime {
       return this.enrichPostExecute(exec, result, downstream)
     } catch (error: unknown) {
       this.ctx.logger.warn(
-        `review-relay: post-execute enrichment failed: ${error instanceof Error ? error.message : String(error)}`,
+        `auto-review-feedback: post-execute enrichment failed: ${error instanceof Error ? error.message : String(error)}`,
       )
       return downstream
     }
   }
 
-  /** Match one staged relay to this call and fold it onto the result content. */
+  /** Match one staged feedback to this call and fold it onto the result content. */
   private enrichPostExecute(
     exec: ToolExecution,
     result: Readonly<ToolExecutionResult>,
@@ -385,24 +385,24 @@ export class ReviewRelayRuntime {
         if (!isRejectionResult(result, exec.name)) {
           this.pendingEnrichments.delete(key)
           this.recordDelivery(sessionId, callId, 'failed')
-          this.ctx.logger.warn(`review-relay: pending relay did not match the rejected result for tool "${exec.name}"`)
+          this.ctx.logger.warn(`auto-review-feedback: pending feedback did not match the rejected result for tool "${exec.name}"`)
           return decision
         }
-        const appended = this.appendRelay(decision, exact.text, result)
+        const appended = this.appendFeedback(decision, exact.text, result)
         this.pendingEnrichments.delete(key)
         if (appended === undefined) {
           this.recordDelivery(sessionId, callId, 'failed')
           return decision
         }
         this.recordDelivery(sessionId, callId, 'delivered')
-        this.ctx.logger.info(`review-relay: attached rejection notice to tool "${exec.name}" result`)
+        this.ctx.logger.info(`auto-review-feedback: attached rejection notice to tool "${exec.name}" result`)
         return appended
       }
       const queued = this.takeToolEnrichment(sessionId, exec.name, result)
       if (queued !== undefined) {
-        const appended = this.appendRelay(decision, queued.text, result)
+        const appended = this.appendFeedback(decision, queued.text, result)
         if (appended !== undefined) {
-          this.ctx.logger.info(`review-relay: attached rejection notice to tool "${exec.name}" result`)
+          this.ctx.logger.info(`auto-review-feedback: attached rejection notice to tool "${exec.name}" result`)
           return appended
         }
       }
@@ -410,7 +410,7 @@ export class ReviewRelayRuntime {
     return this.enrichDirectDeny(exec, result, decision)
   }
 
-  /** Take the oldest no-callId relay staged for this session/tool, if any. */
+  /** Take the oldest no-callId feedback staged for this session/tool, if any. */
   private takeToolEnrichment(
     sessionId: string,
     toolName: string,
@@ -426,7 +426,7 @@ export class ReviewRelayRuntime {
   }
 
   /** Append one text block while preserving the downstream decision. */
-  private appendRelay(
+  private appendFeedback(
     decision: PostToolDecision,
     text: string,
     result: Readonly<ToolExecutionResult>,
@@ -453,16 +453,16 @@ export class ReviewRelayRuntime {
       const key = `direct:${deliveryKey({ sessionId, callId: String(exec.callId), toolName: exec.name, reason: info.reason })}`
       if (!this.delivered.mark(key)) return decision
     }
-    const text = buildToolResultRelay({
+    const text = buildToolResultFeedback({
       toolName: exec.name,
       reviewerReason: info.reason,
       maxForwardChars: this.config.maxForwardChars,
     })
     if (text === undefined) return decision
-    return this.appendRelay(decision, text, result) ?? decision
+    return this.appendFeedback(decision, text, result) ?? decision
   }
 
-  /** Drop queued relays for a closed turn and surface their failure. */
+  /** Drop queued feedback for a closed turn and surface their failure. */
   private failPendingEnrichments(sessionId: string): void {
     const prefix = `${sessionId}\0`
     for (const [key, pending] of this.pendingEnrichments) {
@@ -475,7 +475,7 @@ export class ReviewRelayRuntime {
     }
   }
 
-  /** Queue one relay for the next matching rejected result. */
+  /** Queue one feedback for the next matching rejected result. */
   private stageEnrichment(
     sessionId: string,
     callId: string | undefined,
@@ -490,7 +490,7 @@ export class ReviewRelayRuntime {
       ...reason === undefined ? {} : { reason },
     })
     if (!this.delivered.mark(key)) {
-      this.ctx.logger.warn(`review-relay: duplicate rejection ignored for tool "${toolName}"`)
+      this.ctx.logger.warn(`auto-review-feedback: duplicate rejection ignored for tool "${toolName}"`)
       return
     }
     const pending: PendingEnrichment = { sessionId, callId, toolName, text, at: Date.now() }
@@ -515,7 +515,7 @@ export class ReviewRelayRuntime {
   ): void {
     const key = deliveryKey({ sessionId, toolName, reason, ...callId === undefined ? {} : { callId } })
     if (!this.delivered.mark(key)) {
-      this.ctx.logger.warn(`review-relay: duplicate rejection ignored for tool "${toolName}"`)
+      this.ctx.logger.warn(`auto-review-feedback: duplicate rejection ignored for tool "${toolName}"`)
       return
     }
     const delivery: PendingDelivery = { agent, sessionId, callId, text, at: Date.now() }
@@ -538,7 +538,7 @@ export class ReviewRelayRuntime {
       if (mode === 'followup') delivery.agent.followup(message)
       else delivery.agent.inject(message)
       this.recordDelivery(delivery.sessionId, delivery.callId, 'delivered')
-      this.ctx.logger.info(`review-relay: delivered rejection notice via ${mode}`)
+      this.ctx.logger.info(`auto-review-feedback: delivered rejection notice via ${mode}`)
     } catch (error: unknown) {
       if (attempt === 0) {
         setTimeout(() => { this.deliver(delivery, 1) }, 50)
@@ -546,7 +546,7 @@ export class ReviewRelayRuntime {
       }
       this.recordDelivery(delivery.sessionId, delivery.callId, 'failed')
       this.ctx.logger.warn(
-        `review-relay: failed to deliver rejection notice: ${error instanceof Error ? error.message : String(error)}`,
+        `auto-review-feedback: failed to deliver rejection notice: ${error instanceof Error ? error.message : String(error)}`,
       )
     }
   }
@@ -656,7 +656,7 @@ export class ReviewRelayRuntime {
   private installHttp(scope: Context): void {
     const connection = scope.get('connection') as ConnectionLike | undefined
     if (connection === undefined || typeof connection.fetch?.register !== 'function') {
-      this.ctx.logger.warn('review-relay: no connection.fetch service; note UI will fall back to the official approval card')
+      this.ctx.logger.warn('auto-review-feedback: no connection.fetch service; note UI will fall back to the official approval card')
       return
     }
     const register = (route: ConnectionFetchRoute): void => {
@@ -665,30 +665,30 @@ export class ReviewRelayRuntime {
       } catch (error: unknown) {
         this.httpReady = false
         this.ctx.logger.warn(
-          `review-relay: failed to register ${route.path}: ${error instanceof Error ? error.message : String(error)}`,
+          `auto-review-feedback: failed to register ${route.path}: ${error instanceof Error ? error.message : String(error)}`,
         )
       }
     }
     register({
-      path: '/api/review-relay/config',
+      path: '/api/auto-review-feedback/config',
       methods: ['GET'],
       requestBody: 'buffered',
       fetch: (request) => this.guard(async () => this.configResponse(request)),
     })
     register({
-      path: '/api/review-relay/note',
+      path: '/api/auto-review-feedback/note',
       methods: ['POST'],
       requestBody: 'buffered',
       fetch: (request) => this.guard(() => this.noteResponse(request)),
     })
     register({
-      path: '/api/review-relay/translation',
+      path: '/api/auto-review-feedback/translation',
       methods: ['GET'],
       requestBody: 'buffered',
       fetch: (request) => this.guard(() => this.translationResponse(request)),
     })
     register({
-      path: '/api/review-relay/delivery',
+      path: '/api/auto-review-feedback/delivery',
       methods: ['GET'],
       requestBody: 'buffered',
       fetch: (request) => this.guard(async () => this.deliveryResponse(request)),
@@ -701,9 +701,9 @@ export class ReviewRelayRuntime {
       return await handler()
     } catch (error: unknown) {
       this.ctx.logger.warn(
-        `review-relay: route failed: ${error instanceof Error ? error.message : String(error)}`,
+        `auto-review-feedback: route failed: ${error instanceof Error ? error.message : String(error)}`,
       )
-      return errorResponse(500, 'internal-error', 'review-relay route failed')
+      return errorResponse(500, 'internal-error', 'auto-review-feedback route failed')
     }
   }
 

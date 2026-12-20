@@ -1,10 +1,10 @@
-/** Client locale dictionaries for the review-relay card. */
+/** Client locale dictionaries for the auto-review-feedback card. */
 
-export const NS = 'review-relay'
+export const NS = 'auto-review-feedback'
 
 /** Chinese copy (the source of the key union). */
 export const zh = {
-  'dialog.aria': '审查回传审批卡片',
+  'dialog.aria': '自动审查反馈审批卡片',
   'title.review': 'Auto review 拒绝了此调用',
   'title.plain': '需要你确认此操作',
   'waiting': '等待你的决定',
@@ -37,7 +37,7 @@ export const zh = {
   'cancelled': '审批已取消',
   'closed': '已处理',
   'command': '命令',
-  'relayed': '已拒绝，说明已转交',
+  'feedbackSent': '已拒绝，说明已转交',
   'deliveryFailed': '拒绝成功，但说明转交失败；请查看 Host 日志',
   'error.network': '网络错误',
   'error.noteTooLong': '说明过长',
@@ -47,11 +47,11 @@ export const zh = {
 } as const
 
 /** Key union accepted by the card's `t` seat. */
-export type ReviewRelayKey = keyof typeof zh
+export type AutoReviewFeedbackKey = keyof typeof zh
 
 /** English copy; the mapped type keeps key parity with Chinese. */
-export const en: { readonly [K in ReviewRelayKey]: string } = {
-  'dialog.aria': 'Review relay approval card',
+export const en: { readonly [K in AutoReviewFeedbackKey]: string } = {
+  'dialog.aria': 'Auto review feedback approval card',
   'title.review': 'Auto review denied this call',
   'title.plain': 'This action needs your approval',
   'waiting': 'Waiting for your decision',
@@ -67,7 +67,7 @@ export const en: { readonly [K in ReviewRelayKey]: string } = {
   'translating': 'Translating…',
   'translationFailed': 'Translation failed; showing the original',
   'translationPrivacy': 'The reviewer reason is sent to the current model provider for translation.',
-  'noteLabel': 'Note (optional; relayed with the rejected call)',
+  'noteLabel': 'Note (optional; forwarded with the rejected call)',
   'notePlaceholder': 'e.g. do not delete build/; use pnpm clean',
   'noteCounter': '{count} / {max}',
   'noteTooLong': 'The note exceeds {max} characters; shorten it before submitting',
@@ -84,8 +84,8 @@ export const en: { readonly [K in ReviewRelayKey]: string } = {
   'cancelled': 'This approval was cancelled',
   'closed': 'Settled',
   'command': 'Command',
-  'relayed': 'Rejected; the note was relayed',
-  'deliveryFailed': 'Rejection succeeded, but relaying the note failed; check the Host log',
+  'feedbackSent': 'Rejected; the note was forwarded',
+  'deliveryFailed': 'Rejection succeeded, but forwarding the note failed; check the Host log',
   'error.network': 'network error',
   'error.noteTooLong': 'note is too long',
   'error.noteDisabled': 'notes are disabled by configuration',
@@ -95,7 +95,7 @@ export const en: { readonly [K in ReviewRelayKey]: string } = {
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {
-    /** Review relay card copy. */
-    'review-relay': ReviewRelayKey
+    /** Auto review feedback card copy. */
+    'auto-review-feedback': AutoReviewFeedbackKey
   }
 }

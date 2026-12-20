@@ -2,11 +2,11 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PublicConfig } from '../../src/shared/types.js'
-import { ReviewRelayPanel, type ReviewRelayPanelProps } from '../../src/client/panel.js'
-import { RelayToastView, disposeRelayToast } from '../../src/client/toast.js'
+import { AutoReviewFeedbackPanel, type AutoReviewFeedbackPanelProps } from '../../src/client/panel.js'
+import { FeedbackToastView, disposeFeedbackToast } from '../../src/client/toast.js'
 import { disposeDeliveryWatch } from '../../src/client/delivery-watch.js'
 import type { MatchedApproval } from '../../src/client/select.js'
-import { en, type ReviewRelayKey } from '../../src/client/locales.js'
+import { en, type AutoReviewFeedbackKey } from '../../src/client/locales.js'
 
 const baseConfig: PublicConfig = {
   protocol: 1,
@@ -27,7 +27,7 @@ const baseConfig: PublicConfig = {
   reviewerReasonPattern: '^Auto review denied tool "(?<tool>[^"]+)"(?:: (?<reason>[\\s\\S]+))?$',
 }
 
-function t(key: ReviewRelayKey, params?: Record<string, unknown>): string {
+function t(key: AutoReviewFeedbackKey, params?: Record<string, unknown>): string {
   let text: string = en[key]
   for (const [name, value] of Object.entries(params ?? {})) text = text.replaceAll(`{${name}}`, String(value))
   return text
@@ -54,8 +54,8 @@ function makeMatched(overrides: Partial<MatchedApproval['approval']> = {}): Matc
   }
 }
 
-function renderPanel(overrides: Partial<ReviewRelayPanelProps> = {}, matched = makeMatched()) {
-  const props: ReviewRelayPanelProps = {
+function renderPanel(overrides: Partial<AutoReviewFeedbackPanelProps> = {}, matched = makeMatched()) {
+  const props: AutoReviewFeedbackPanelProps = {
     matched,
     config: baseConfig,
     getLocale: () => 'zh-CN',
@@ -65,8 +65,8 @@ function renderPanel(overrides: Partial<ReviewRelayPanelProps> = {}, matched = m
   }
   return render(
     <>
-      <ReviewRelayPanel {...props} />
-      <RelayToastView />
+      <AutoReviewFeedbackPanel {...props} />
+      <FeedbackToastView />
     </>,
   )
 }
@@ -91,13 +91,13 @@ function routeFetch(handlers: { translation?: () => Response; note?: () => Respo
 
 afterEach(() => {
   cleanup()
-  disposeRelayToast()
+  disposeFeedbackToast()
   disposeDeliveryWatch()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 
-describe('review relay panel interactions', () => {
+describe('auto review feedback panel interactions', () => {
   it('submits the note before answering rejected and shows the success toast', async () => {
     const matched = makeMatched()
     const fetchMock = routeFetch()
@@ -118,7 +118,7 @@ describe('review relay panel interactions', () => {
       forward: true,
       locale: 'zh-CN',
     })
-    await waitFor(() => { expect(screen.getByText('Rejected; the note was relayed')).toBeTruthy() })
+    await waitFor(() => { expect(screen.getByText('Rejected; the note was forwarded')).toBeTruthy() })
   })
 
   it('replaces the success toast with a visible error when delivery fails', async () => {
@@ -128,7 +128,7 @@ describe('review relay panel interactions', () => {
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'use pnpm clean' } })
     fireEvent.click(screen.getByRole('button', { name: 'Reject and send note' }))
     await waitFor(() => {
-      expect(screen.getByText('Rejection succeeded, but relaying the note failed; check the Host log')).toBeTruthy()
+      expect(screen.getByText('Rejection succeeded, but forwarding the note failed; check the Host log')).toBeTruthy()
     })
   })
 

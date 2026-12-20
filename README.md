@@ -1,4 +1,4 @@
-# dsh-review-relay
+# dsh-auto-review-feedback
 
 简体中文 | [English](README.en.md)
 
@@ -9,13 +9,13 @@
 在 DeepSeek Harness 的「插件」页点击「添加插件」，填入：
 
 ```text
-github:chofuhoyu/dsh-review-relay
+github:chofuhoyu/dsh-auto-review-feedback
 ```
 
-也可以直接用 CLI 安装到 `web` profile（`github:` 简写走 SSH，没有 GitHub SSH key 时改用 `git+https://github.com/chofuhoyu/dsh-review-relay.git`）：
+也可以直接用 CLI 安装到 `web` profile（`github:` 简写走 SSH，没有 GitHub SSH key 时改用 `git+https://github.com/chofuhoyu/dsh-auto-review-feedback.git`）：
 
 ```sh
-dsh plugin --profile web add github:chofuhoyu/dsh-review-relay
+dsh plugin --profile web add github:chofuhoyu/dsh-auto-review-feedback
 ```
 
 安装后刷新 Web 页面。插件会：
@@ -26,7 +26,7 @@ dsh plugin --profile web add github:chofuhoyu/dsh-review-relay
 
 依赖 `@deepseek-ai/dsh-experimental-auto-review` bundle 必须已经安装并启用；否则没有 Auto review 拒绝可接管，本插件仍会加载，但普通审批完全不受影响。
 
-本地开发时可以把 `github:chofuhoyu/dsh-review-relay` 换成仓库目录的绝对路径。
+本地开发时可以把 `github:chofuhoyu/dsh-auto-review-feedback` 换成仓库目录的绝对路径。
 
 把 DeepSeek Harness **Auto review** 的拒绝意见，连同你在拒绝时写下的说明，可靠地送进正在工作的 agent 上下文；审查意见以中文展示，原文逐字保留。
 
@@ -92,10 +92,10 @@ Reviewer reason (translated to <targetLanguage>):
 
 ## 配置
 
-所有字段都在插件 `Config` 中，加载期校验；未知字段会直接报错，不会静默忽略。配置示例（覆盖 profile 中的 `review-relay` 行）：
+所有字段都在插件 `Config` 中，加载期校验；未知字段会直接报错，不会静默忽略。配置示例（覆盖 profile 中的 `auto-review-feedback` 行）：
 
 ```yaml
-- id: review-relay
+- id: auto-review-feedback
   config:
     enabled: true
     forwardMode: ask
@@ -181,7 +181,7 @@ Reviewer reason (translated to <targetLanguage>):
 
 - **不承诺让 reviewer 输出中文。** reviewer prompt 在 auto-review 包里；本插件只翻译展示和转交。
 - **`conversation.approval.detail` 子槽不能复用。** 该槽由官方 `ui-approval` entry 声明，第二个 chain entry 再声明会抛错。本插件不声明它，而是用 `useChat` 标准 prop 自己渲染关联命令；`0.2.1-rc.2` 的官方详情本来也只渲染命令，没有 diff。
-- **转交失败提示有 6 秒窗口。** 卡片关闭后客户端会短轮询 `api/review-relay/delivery`；超过窗口的失败只写 Host 日志。审批结果不受影响。
+- **转交失败提示有 6 秒窗口。** 卡片关闭后客户端会短轮询 `api/auto-review-feedback/delivery`；超过窗口的失败只写 Host 日志。审批结果不受影响。
 - **转交块在工具结果内部。** 展开被拒工具行才能看到，不是独立对话气泡。这是刻意设计：附言的优先级低于用户回合，也不应占据主对话。
 - **翻译来不及就只转原文。** 翻译在卡片出现时并行开始；用户拒绝时若译文尚未就绪，转交块只含原文块，不阻塞拒绝、不添加半截译文。
 - **没有 `callId` 的审批不接管卡片**，因为附言和翻译端点都以 `callId` 寻址；Host-only 的 `forwardMode: always` 仍可把原文匹配到同 session/tool 的下一个被拒结果。
@@ -206,11 +206,11 @@ npm run check   # typecheck + unit/integration tests + build + client bundle ver
 
 ```sh
 # 1. 临时 profile 安装本地包
-dsh plugin --profile relay-test add /path/to/dsh-review-relay
-# 2. 组合树里出现 review-relay 行
-dsh --profile relay-test --dump-config | grep -A2 review-relay
-# 3. 启动 Web，index 的 boot graph 里有 dsh-review-relay/client.js
-# 4. GET /api/review-relay/config 返回 protocol: 1
+dsh plugin --profile feedback-test add /path/to/dsh-auto-review-feedback
+# 2. 组合树里出现 auto-review-feedback 行
+dsh --profile feedback-test --dump-config | grep -A2 auto-review-feedback
+# 3. 启动 Web，index 的 boot graph 里有 dsh-auto-review-feedback/client.js
+# 4. GET /api/auto-review-feedback/config 返回 protocol: 1
 ```
 
 ## 目录
@@ -220,7 +220,7 @@ src/index.ts          Host 插件入口（name/inject/Config/apply）
 src/host/             Host：配置、识别、模板、翻译、去重、端点、投递
 src/client/           Client：priority-0 卡片、附言、翻译、toast、崩溃回退
 src/shared/           两端共享的纯函数与类型
-cordis.patch.yml      bundle 层：插入 id=review-relay
+cordis.patch.yml      bundle 层：插入 id=auto-review-feedback
 locale/               插件市场 meta 文案（中/英）
 tests/                unit / integration / m0
 ```

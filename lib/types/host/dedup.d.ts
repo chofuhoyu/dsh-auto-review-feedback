@@ -5,7 +5,7 @@ export declare function deliveryKey(input: {
     readonly toolName: string;
     readonly reason?: string | undefined;
 }): string;
-/** Bounded, TTL-based set used to keep a rejection from being relayed twice. */
+/** Bounded, TTL-based set used to keep a rejection from being sent twice. */
 export declare class DeliveredSet {
     private readonly maxEntries;
     private readonly ttlMs;

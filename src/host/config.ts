@@ -4,7 +4,7 @@ import type { DeliveryMode, ForwardMode, PublicConfig, TranslationProvider } fro
 import { compileReviewerPattern, DEFAULT_REVIEWER_REASON_PATTERN } from '../shared/parse.js'
 
 /** Resolved plugin configuration. */
-export interface ReviewRelayConfig {
+export interface AutoReviewFeedbackConfig {
   enabled: boolean
   reviewerReasonPattern: string
   noteEnabled: boolean
@@ -25,7 +25,7 @@ export interface ReviewRelayConfig {
 }
 
 /** Validated configuration plus the compiled recognition pattern. */
-export interface ResolvedConfig extends ReviewRelayConfig {
+export interface ResolvedConfig extends AutoReviewFeedbackConfig {
   readonly pattern: RegExp
 }
 
@@ -53,7 +53,7 @@ const CONFIG_KEYS = [
 const KNOWN_KEYS = new Set<string>(CONFIG_KEYS)
 
 /** Schemastery schema shown by `Config.listConfigs` and enforced by the Loader. */
-export const Config: z<Partial<ReviewRelayConfig>, ReviewRelayConfig> = z.object({
+export const Config: z<Partial<AutoReviewFeedbackConfig>, AutoReviewFeedbackConfig> = z.object({
   enabled: z.boolean().default(true),
   reviewerReasonPattern: z.string().default(DEFAULT_REVIEWER_REASON_PATTERN),
   noteEnabled: z.boolean().default(true),
@@ -75,13 +75,13 @@ export const Config: z<Partial<ReviewRelayConfig>, ReviewRelayConfig> = z.object
 
 function integerInRange(name: string, value: number, min: number, max: number): void {
   if (!Number.isSafeInteger(value) || value < min || value > max) {
-    throw new TypeError(`review-relay: ${name} must be an integer in [${min}, ${max}], received ${String(value)}`)
+    throw new TypeError(`auto-review-feedback: ${name} must be an integer in [${min}, ${max}], received ${String(value)}`)
   }
 }
 
 function assertBcp47(name: string, value: string): void {
   if (!/^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/u.test(value)) {
-    throw new TypeError(`review-relay: ${name} must be "ui" or a BCP-47 language tag, received ${JSON.stringify(value)}`)
+    throw new TypeError(`auto-review-feedback: ${name} must be "ui" or a BCP-47 language tag, received ${JSON.stringify(value)}`)
   }
 }
 
@@ -93,34 +93,34 @@ function assertBcp47(name: string, value: string): void {
  */
 export function resolveConfig(raw: unknown): ResolvedConfig {
   if (raw !== undefined && (raw === null || typeof raw !== 'object' || Array.isArray(raw))) {
-    throw new TypeError('review-relay: config must be an object')
+    throw new TypeError('auto-review-feedback: config must be an object')
   }
   const record = (raw ?? {}) as Record<string, unknown>
   for (const key of Object.keys(record)) {
     if (!KNOWN_KEYS.has(key)) {
-      throw new TypeError(`review-relay: unknown config field ${JSON.stringify(key)}; known fields are ${CONFIG_KEYS.join(', ')}`)
+      throw new TypeError(`auto-review-feedback: unknown config field ${JSON.stringify(key)}; known fields are ${CONFIG_KEYS.join(', ')}`)
     }
   }
-  let parsed: ReviewRelayConfig
+  let parsed: AutoReviewFeedbackConfig
   try {
-    parsed = Config(record as Partial<ReviewRelayConfig>)
+    parsed = Config(record as Partial<AutoReviewFeedbackConfig>)
   } catch (error: unknown) {
     const detail = error instanceof Error ? error.message : String(error)
-    throw new TypeError(`review-relay: invalid config: ${detail}`)
+    throw new TypeError(`auto-review-feedback: invalid config: ${detail}`)
   }
   integerInRange('noteMaxChars', parsed.noteMaxChars, 1, 100_000)
   integerInRange('maxForwardChars', parsed.maxForwardChars, 1, 1_000_000)
   integerInRange('translationTimeoutMs', parsed.translationTimeoutMs, 100, 120_000)
   if (parsed.targetLanguage !== 'ui') assertBcp47('targetLanguage', parsed.targetLanguage)
   if (parsed.translationModel !== undefined && parsed.translationModel.trim() === '') {
-    throw new TypeError('review-relay: translationModel must be a non-empty model id when set')
+    throw new TypeError('auto-review-feedback: translationModel must be a non-empty model id when set')
   }
   let pattern: RegExp
   try {
     pattern = compileReviewerPattern(parsed.reviewerReasonPattern)
   } catch (error: unknown) {
     const detail = error instanceof Error ? error.message : String(error)
-    throw new TypeError(`review-relay: invalid reviewerReasonPattern: ${detail}`)
+    throw new TypeError(`auto-review-feedback: invalid reviewerReasonPattern: ${detail}`)
   }
   return { ...parsed, pattern }
 }
@@ -151,7 +151,7 @@ export function normalizeLocale(value: string | undefined | null): string | unde
  * @param clientLocale - locale reported by the browser, when available.
  * @returns a concrete target language tag.
  */
-export function resolveTargetLanguage(config: ReviewRelayConfig, clientLocale?: string | undefined): string {
+export function resolveTargetLanguage(config: AutoReviewFeedbackConfig, clientLocale?: string | undefined): string {
   if (config.targetLanguage !== 'ui') return config.targetLanguage
   const fromClient = normalizeLocale(clientLocale)
   if (fromClient !== undefined) return fromClient
@@ -167,9 +167,9 @@ export function resolveTargetLanguage(config: ReviewRelayConfig, clientLocale?: 
  * Project the public, client-safe config.
  * @param config - validated config.
  * @param resolvedTargetLanguage - effective target for this request.
- * @returns the body of `GET /api/review-relay/config`.
+ * @returns the body of `GET /api/auto-review-feedback/config`.
  */
-export function publicConfig(config: ReviewRelayConfig, resolvedTargetLanguage: string): PublicConfig {
+export function publicConfig(config: AutoReviewFeedbackConfig, resolvedTargetLanguage: string): PublicConfig {
   return {
     protocol: 1,
     enabled: config.enabled,

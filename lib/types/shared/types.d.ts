@@ -4,7 +4,7 @@ export type ForwardMode = 'ask' | 'always' | 'never';
 /** Translation backend selection. */
 export type TranslationProvider = 'llm' | 'translator' | 'off';
 /**
- * Where a prepared relay text is delivered.
+ * Where prepared feedback text is delivered.
  *
  * `tool-result` appends it to the rejected call's own tool result, so the model
  * sees it at tool priority and the conversation shows no synthetic user
@@ -17,7 +17,7 @@ export interface ReviewAsk {
     readonly toolName: string;
     readonly reason: string | undefined;
 }
-/** Client-safe configuration served by `GET /api/review-relay/config`. */
+/** Client-safe configuration served by `GET /api/auto-review-feedback/config`. */
 export interface PublicConfig {
     readonly protocol: 1;
     readonly enabled: boolean;

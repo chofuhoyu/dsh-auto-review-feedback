@@ -8,6 +8,6 @@ import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots';
  * @param callId - rejected tool call.
  * @param t - card dictionary.
  */
-export declare function watchDelivery(sessionId: string, callId: string, t: TranslateNS<'review-relay'>): void;
+export declare function watchDelivery(sessionId: string, callId: string, t: TranslateNS<'auto-review-feedback'>): void;
 /** Cancel every active delivery watcher on plugin disposal. */
 export declare function disposeDeliveryWatch(): void;

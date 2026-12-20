@@ -1,3 +1,3 @@
 - insert:
-    - id: review-relay
-      name: dsh-review-relay
+    - id: auto-review-feedback
+      name: dsh-auto-review-feedback
