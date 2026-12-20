@@ -212,6 +212,21 @@ describe('auto review feedback panel interactions', () => {
     expect(reject.textContent).toContain('Esc')
   })
 
+  it('uses the official strip, scroll body, and action-row structure', () => {
+    renderPanel()
+    const strip = document.querySelector('.arf-strip')
+    expect(strip?.textContent).toContain('Waiting for your decision')
+    const body = screen.getByRole('group')
+    expect(body.classList.contains('arf-body')).toBe(true)
+    expect(body.getAttribute('tabindex')).toBe('0')
+    expect(body.textContent).toContain('Auto review denied this call')
+    const row = document.querySelector('.arf-action-row')
+    expect(row).not.toBeNull()
+    expect(row?.contains(screen.getByRole('checkbox'))).toBe(true)
+    expect(body.contains(screen.getByRole('checkbox'))).toBe(false)
+    expect(row?.contains(screen.getByRole('button', { name: 'Allow once' }))).toBe(true)
+  })
+
   it('shows the original and a failure notice when translation fails', async () => {
     const matched = makeMatched()
     routeFetch({ translation: () => new Response('nope', { status: 500 }) })
