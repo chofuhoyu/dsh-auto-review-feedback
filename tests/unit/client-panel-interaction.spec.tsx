@@ -219,4 +219,84 @@ describe('auto review feedback panel interactions', () => {
     await waitFor(() => { expect(screen.getByText('Translation failed; showing the original')).toBeTruthy() })
     expect(screen.getByText('irreversible delete of build/')).toBeTruthy()
   })
+
+  it('allows with Enter while focus is in the card body', async () => {
+    const matched = makeMatched()
+    renderPanel({}, matched)
+    fireEvent.keyDown(screen.getByRole('group'), { key: 'Enter' })
+    await waitFor(() => { expect(matched.approval.answer).toHaveBeenCalledWith('allowed-once') })
+  })
+
+  it('rejects with Escape without sending the note', async () => {
+    const matched = makeMatched()
+    const fetchMock = routeFetch()
+    renderPanel({}, matched)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'use pnpm clean' } })
+    fireEvent.keyDown(screen.getByRole('group'), { key: 'Escape' })
+    await waitFor(() => { expect(matched.approval.answer).toHaveBeenCalledWith('rejected') })
+    expect(fetchMock.mock.calls.some(call => String(call[0]).includes('/note'))).toBe(false)
+  })
+
+  it('submits the note with Cmd+Enter while the note field is focused', async () => {
+    const matched = makeMatched()
+    const fetchMock = routeFetch()
+    renderPanel({}, matched)
+    const textbox = screen.getByRole('textbox')
+    fireEvent.change(textbox, { target: { value: 'use pnpm clean' } })
+    fireEvent.keyDown(textbox, { key: 'Enter', metaKey: true })
+    await waitFor(() => { expect(matched.approval.answer).toHaveBeenCalledWith('rejected') })
+    expect(fetchMock.mock.calls.some(call => String(call[0]).includes('/note'))).toBe(true)
+  })
+
+  it('submits the note with Ctrl+Enter from elsewhere in the card', async () => {
+    const matched = makeMatched()
+    const fetchMock = routeFetch()
+    renderPanel({}, matched)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'use pnpm clean' } })
+    fireEvent.keyDown(screen.getByRole('group'), { key: 'Enter', ctrlKey: true })
+    await waitFor(() => { expect(matched.approval.answer).toHaveBeenCalledWith('rejected') })
+    expect(fetchMock.mock.calls.some(call => String(call[0]).includes('/note'))).toBe(true)
+  })
+
+  it('leaves plain Enter in the note field to the textarea', () => {
+    const matched = makeMatched()
+    routeFetch()
+    renderPanel({}, matched)
+    const textbox = screen.getByRole('textbox')
+    expect(fireEvent.keyDown(textbox, { key: 'Enter' })).toBe(true)
+    expect(matched.approval.answer).not.toHaveBeenCalled()
+  })
+
+  it('blurs the note field with Escape without rejecting', () => {
+    const matched = makeMatched()
+    routeFetch()
+    renderPanel({}, matched)
+    const textbox = screen.getByRole('textbox')
+    textbox.focus()
+    expect(document.activeElement).toBe(textbox)
+    fireEvent.keyDown(textbox, { key: 'Escape' })
+    expect(document.activeElement).not.toBe(textbox)
+    expect(matched.approval.answer).not.toHaveBeenCalled()
+  })
+
+  it('leaves plain Enter on a focused action to the button', () => {
+    const matched = makeMatched()
+    routeFetch()
+    renderPanel({}, matched)
+    const allow = screen.getByRole('button', { name: 'Allow once' })
+    expect(fireEvent.keyDown(allow, { key: 'Enter' })).toBe(true)
+    expect(matched.approval.answer).not.toHaveBeenCalled()
+  })
+
+  it('ignores repeated Enter and the send chord while composing', () => {
+    const matched = makeMatched()
+    routeFetch()
+    renderPanel({}, matched)
+    const group = screen.getByRole('group')
+    fireEvent.keyDown(group, { key: 'Enter', repeat: true })
+    fireEvent.compositionStart(group)
+    fireEvent.keyDown(group, { key: 'Enter' })
+    fireEvent.keyDown(group, { key: 'Enter', metaKey: true })
+    expect(matched.approval.answer).not.toHaveBeenCalled()
+  })
 })

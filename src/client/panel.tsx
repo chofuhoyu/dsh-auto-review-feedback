@@ -217,13 +217,14 @@ export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): Re
     if (event.defaultPrevented) return
     const target = event.target as HTMLElement
     const inEditable = target.closest('textarea, input, select, [contenteditable="true"], [contenteditable=""]') !== null
+    const sendChord = event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey
+    if (sendChord) {
+      event.preventDefault()
+      event.stopPropagation()
+      if (!event.repeat && !composing.current && !compositionEnded.current && !event.nativeEvent.isComposing && event.keyCode !== 229) void reject(true)
+      return
+    }
     if (inEditable) {
-      if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
-        event.preventDefault()
-        event.stopPropagation()
-        if (!composing.current && !event.nativeEvent.isComposing) void reject(true)
-        return
-      }
       if (event.key === 'Escape') {
         event.preventDefault()
         event.stopPropagation()
@@ -236,7 +237,7 @@ export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): Re
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
     event.preventDefault()
     event.stopPropagation()
-    if (composing.current || compositionEnded.current || event.nativeEvent.isComposing) return
+    if (event.repeat || composing.current || compositionEnded.current || event.nativeEvent.isComposing || event.keyCode === 229) return
     if (event.key === 'Enter') void allow()
     else void reject(false)
   }
