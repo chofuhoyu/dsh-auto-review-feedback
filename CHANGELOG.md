@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 — 2026-12-21
 
 - Matched the official approval card's composer geometry and styling: the review card now uses the chat content width, side clearance, warning strip, body and action-row padding, reject-then-allow hierarchy, and button tokens instead of spanning into the session panel.
 - Added muted shortcut keycaps inside the approval buttons: `Enter` allows, `Esc` rejects without forwarding, and `Cmd/Ctrl+Enter` sends the note or reviewer reason with the rejection from anywhere in the card. The `aria-keyshortcuts` attribute describes the same active chord.
