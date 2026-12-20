@@ -8,6 +8,7 @@ import { forwardForced, forwardVisible, initialForward } from './select.js'
 import { fetchTranslation, submitNote } from './api.js'
 import { showFeedbackToast } from './toast.js'
 import { watchDelivery } from './delivery-watch.js'
+import { approvalShortcutHint, type ApprovalShortcutHint } from './shortcuts.js'
 import type { PublicConfig } from '../shared/types.js'
 
 /** Injection seat supplied by the chain registration. */
@@ -240,11 +241,15 @@ export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): Re
     else void reject(false)
   }
 
+  const sendsWithNote = (noteVisible && note.trim() !== '') || (canForward && forward)
   const rejectLabel = busy === 'reject'
     ? props.t('submitting')
-    : noteVisible && note.trim() !== '' || (canForward && forward)
+    : sendsWithNote
       ? props.t('rejectWithNote')
       : props.t('reject')
+  const allowHint = approvalShortcutHint('allow')
+  const sendHint = approvalShortcutHint('send')
+  const rejectHint = approvalShortcutHint('reject')
 
   return (
     <div
@@ -357,16 +362,42 @@ export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): Re
             )
             : null}
           <div className="arf-actions">
-            <button type="button" className="arf-btn arf-btn-outline arf-btn-reject" disabled={!editable || noteTooLong} onClick={() => { void reject(true) }}>
+            <button
+              type="button"
+              className="arf-btn arf-btn-outline arf-btn-reject"
+              disabled={!editable || noteTooLong}
+              aria-keyshortcuts={sendsWithNote ? `${sendHint.aria} ${rejectHint.aria}` : rejectHint.aria}
+              onClick={() => { void reject(true) }}
+            >
               {rejectLabel}
+              {sendsWithNote ? <ShortcutHint hint={sendHint} /> : null}
+              <ShortcutHint hint={rejectHint} />
             </button>
-            <button type="button" className="arf-btn arf-btn-primary" disabled={!editable} onClick={() => { void allow() }}>
+            <button
+              type="button"
+              className="arf-btn arf-btn-primary"
+              disabled={!editable}
+              aria-keyshortcuts={allowHint.aria}
+              onClick={() => { void allow() }}
+            >
               {busy === 'allow' ? props.t('submitting') : props.t('allowOnce')}
+              <ShortcutHint hint={allowHint} />
             </button>
           </div>
         </div>
       </div>
     </div>
+  )
+}
+
+/** Render one shortcut as muted keycaps without changing the button's accessible name. */
+function ShortcutHint({ hint }: { readonly hint: ApprovalShortcutHint }): ReactNode {
+  return (
+    <span className="arf-shortcut" aria-hidden="true">
+      {hint.keys.map((key, index) => (
+        <kbd key={index} className={key === '+' ? 'arf-shortcut-separator' : undefined}>{key}</kbd>
+      ))}
+    </span>
   )
 }
 

@@ -203,6 +203,15 @@ describe('auto review feedback panel interactions', () => {
     expect(screen.getByText('irreversible delete of build/')).toBeTruthy()
   })
 
+  it('keeps shortcut keycaps out of the buttons accessible names', () => {
+    renderPanel()
+    const allow = screen.getByRole('button', { name: 'Allow once' })
+    const reject = screen.getByRole('button', { name: 'Reject and send note' })
+    expect(allow.getAttribute('aria-keyshortcuts')).toBe('Enter')
+    expect(reject.getAttribute('aria-keyshortcuts')).toMatch(/(?:Meta|Control)\+Enter Escape/)
+    expect(reject.textContent).toContain('Esc')
+  })
+
   it('shows the original and a failure notice when translation fails', async () => {
     const matched = makeMatched()
     routeFetch({ translation: () => new Response('nope', { status: 500 }) })

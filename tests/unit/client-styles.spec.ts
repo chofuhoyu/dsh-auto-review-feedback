@@ -70,4 +70,14 @@ describe('auto review feedback card geometry', () => {
     expect(block('.arf-btn:disabled')).toContain('opacity: 0.4;')
     expect(block('.arf-btn-outline')).toContain('box-shadow: inset 0 0 0 var(--dsh-hairline-width, 0.5px)')
   })
+
+  it('renders the shortcut hints as muted unboxed keycaps', () => {
+    const shortcut = block('.arf-shortcut')
+    expect(shortcut).toContain('display: inline-flex;')
+    expect(shortcut).toContain('color: var(--dsw-alias-label-tertiary, #6b7280);')
+    expect(shortcut).toContain('font-size: 12px;')
+    expect(shortcut).toContain('font-weight: 400;')
+    expect(STYLES).toContain('.arf-shortcut kbd { font: inherit; }')
+    expect(STYLES).toContain('.arf-btn-primary .arf-shortcut { color: inherit; opacity: 0.7; }')
+  })
 })
