@@ -60,4 +60,14 @@ describe('auto review feedback card geometry', () => {
     expect(STYLES).toContain('var(--dsw-alias-interactive-bg-hover-danger, rgba(214, 69, 69, 0.08))')
     expect(STYLES).toContain('var(--dsw-alias-state-error-primary, #d64545)')
   })
+
+  it('matches the official button dimensions and outline hairline', () => {
+    const button = block('.arf-btn')
+    expect(button).toContain('height: 36px;')
+    expect(button).toContain('border-radius: var(--dsw-radius-md, 12px);')
+    expect(button).toContain('padding: 0 14px;')
+    expect(button).toContain('font-size: 14px;')
+    expect(block('.arf-btn:disabled')).toContain('opacity: 0.4;')
+    expect(block('.arf-btn-outline')).toContain('box-shadow: inset 0 0 0 var(--dsh-hairline-width, 0.5px)')
+  })
 })
