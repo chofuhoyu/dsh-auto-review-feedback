@@ -121,3 +121,22 @@ The integration suite now asserts the full path:
 - `delivery: 'inject'` still produces the legacy synthetic user message.
 
 Live browser check: **pending**. The running `web` profile still has the 0.1.0 Host module loaded; Host changes need a `dsh web` restart (client changes alone are picked up by the HMR watcher). After the restart, repeat AC-3/AC-4 and confirm the note is under the rejected bash row, not a user bubble.
+
+## Approval card alignment and shortcut hints
+
+- Date: 2026-12-21
+- Reference: installed DSH Desktop `0.3.0-rc.4`; the official `dsh-client-ui-approval` card and `dsh-client-ui-conversation` seat geometry.
+
+The composer takeover now uses the official approval card seat (`--dsh-chat-content-width`, `--dsh-composer-side-clearance`) instead of a full-width root, and adopts the warning strip, scroll-bounded body, action row, reject-then-allow hierarchy, button tokens, and danger hover of the official card. The action buttons render muted keycaps for `Enter` allow, `Esc` reject, and the platform's `Cmd/Ctrl+Enter` send chord in the button itself; the hints are hidden from the accessible name and mirrored by `aria-keyshortcuts`.
+
+Automated verification:
+
+```sh
+npm run check
+```
+
+Result: typecheck clean; **140 tests across 16 files** pass; Host/client builds succeed; `npm run verify:client` reports the loader wrapper, factory, inject list, and priority-0 selection as valid.
+
+New coverage asserts the seat padding and content-width cap, the warning strip and body token contract, the action-row structure, the reject-before-allow order, the shortcut hint markup and `aria-keyshortcuts` values, and the keyboard paths (Enter allow, Escape plain reject and textarea blur, Cmd/Ctrl+Enter send from the field or the rest of the card, repeat and IME guards).
+
+A one-off headless Chrome render of the server-rendered markup with the injected stylesheet (950px frame, simulated 680px chat width) showed the 680px card centered inside the column with the strip, note field, action row, and keycaps intact. The temporary render spec was deleted. A live DSH Web UI click-through with the right-side panel open is still pending.
