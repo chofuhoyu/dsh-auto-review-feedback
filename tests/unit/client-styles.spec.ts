@@ -54,4 +54,10 @@ describe('auto review feedback card geometry', () => {
     expect(block('.arf-check')).toContain('flex: 1 1 200px;')
     expect(block('.arf-actions')).toContain('margin-left: auto;')
   })
+
+  it('uses the official danger hover treatment for the reject action', () => {
+    expect(STYLES).toContain('.arf-btn-reject:hover:not(:disabled)')
+    expect(STYLES).toContain('var(--dsw-alias-interactive-bg-hover-danger, rgba(214, 69, 69, 0.08))')
+    expect(STYLES).toContain('var(--dsw-alias-state-error-primary, #d64545)')
+  })
 })

@@ -357,11 +357,11 @@ export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): Re
             )
             : null}
           <div className="arf-actions">
-            <button type="button" className="arf-btn arf-btn-outline" disabled={!editable} onClick={() => { void allow() }}>
-              {busy === 'allow' ? props.t('submitting') : props.t('allowOnce')}
-            </button>
-            <button type="button" className="arf-btn arf-btn-primary" disabled={!editable || noteTooLong} onClick={() => { void reject(true) }}>
+            <button type="button" className="arf-btn arf-btn-outline arf-btn-reject" disabled={!editable || noteTooLong} onClick={() => { void reject(true) }}>
               {rejectLabel}
+            </button>
+            <button type="button" className="arf-btn arf-btn-primary" disabled={!editable} onClick={() => { void allow() }}>
+              {busy === 'allow' ? props.t('submitting') : props.t('allowOnce')}
             </button>
           </div>
         </div>

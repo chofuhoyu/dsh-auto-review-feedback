@@ -120,6 +120,13 @@ export const STYLES = `
 .arf-btn-primary:hover:not(:disabled) { background: var(--dsw-alias-button-primary-hover, #1d6aa6); }
 .arf-btn-outline { background: transparent; color: var(--dsw-alias-label-primary, #1d2129); border-color: var(--dsw-alias-border-l2, #d8dde6); }
 .arf-btn-outline:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, rgba(36, 123, 191, 0.08)); }
+@media (hover: hover) {
+  .arf-btn-reject:hover:not(:disabled) {
+    border-color: transparent;
+    background: var(--dsw-alias-interactive-bg-hover-danger, rgba(214, 69, 69, 0.08));
+    color: var(--dsw-alias-state-error-primary, #d64545);
+  }
+}
 .arf-btn-ghost { background: transparent; color: var(--dsw-alias-label-secondary, #4b5563); }
 .arf-btn-danger { color: var(--dsw-alias-label-error, #d64545); }
 .arf-error { color: var(--dsw-alias-label-error, #d64545); font-size: 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

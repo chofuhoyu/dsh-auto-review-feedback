@@ -118,4 +118,14 @@ describe('auto review feedback panel', () => {
     })
     expect(html).toContain('localized approval text')
   })
+
+  it('orders the outline reject action before the primary allow action', () => {
+    const html = render()
+    const reject = html.indexOf('arf-btn-reject')
+    const allow = html.indexOf('arf-btn-primary')
+    expect(reject).toBeGreaterThan(-1)
+    expect(allow).toBeGreaterThan(reject)
+    expect(html).toMatch(/<button[^>]*arf-btn-reject[^>]*>Reject and send note<\/button>/)
+    expect(html).toMatch(/<button[^>]*arf-btn-primary[^>]*>Allow once<\/button>/)
+  })
 })
