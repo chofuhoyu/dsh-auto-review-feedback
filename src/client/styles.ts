@@ -100,9 +100,10 @@ export const STYLES = `
 .arf-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .arf-counter { color: var(--dsw-alias-label-tertiary, #6b7280); font-size: 12px; font-variant-numeric: tabular-nums; }
 .arf-counter[data-over="true"] { color: var(--dsw-alias-label-error, #d64545); }
-.arf-check { display: flex; align-items: center; gap: 8px; color: var(--dsw-alias-label-secondary, #4b5563); }
-.arf-check input { accent-color: var(--dsw-alias-brand-primary, #247bbf); }
-.arf-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 14px 16px; }
+.arf-action-row { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px 16px; padding: 14px 16px; }
+.arf-check { display: flex; flex: 1 1 200px; min-width: 0; align-items: flex-start; gap: 8px; color: var(--dsw-alias-label-secondary, #4b5563); font-size: 13px; line-height: 20px; }
+.arf-check input { flex: none; margin: 2px 0 0; accent-color: var(--dsw-alias-brand-primary, #247bbf); }
+.arf-actions { display: flex; align-items: center; justify-content: flex-end; flex-shrink: 0; flex-wrap: wrap; margin-left: auto; gap: 8px; }
 .arf-btn {
   appearance: none;
   border: 1px solid transparent;

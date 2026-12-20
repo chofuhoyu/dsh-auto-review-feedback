@@ -46,4 +46,12 @@ describe('auto review feedback card geometry', () => {
     expect(body).toContain('overflow-y: auto;')
     expect(body).toContain('padding: 12px 16px 0;')
   })
+
+  it('puts the forward choice and actions in the official action row', () => {
+    const row = block('.arf-action-row')
+    expect(row).toContain('padding: 14px 16px;')
+    expect(row).toContain('flex-wrap: wrap;')
+    expect(block('.arf-check')).toContain('flex: 1 1 200px;')
+    expect(block('.arf-actions')).toContain('margin-left: auto;')
+  })
 })

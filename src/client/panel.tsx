@@ -317,20 +317,6 @@ export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): Re
             )
             : null}
 
-          {canForward
-            ? (
-              <label className="arf-check">
-                <input
-                  type="checkbox"
-                  checked={forward}
-                  disabled={!editable || forced}
-                  onChange={(event) => { setForward(event.target.checked) }}
-                />
-                {forced ? props.t('forwardForced') : props.t('forwardReviewer')}
-              </label>
-            )
-            : null}
-
           {error !== null
             ? (
               <div className="arf-error" role="alert">
@@ -356,13 +342,28 @@ export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): Re
             : null}
 
         </div>
-        <div className="arf-actions">
-          <button type="button" className="arf-btn arf-btn-outline" disabled={!editable} onClick={() => { void allow() }}>
-            {busy === 'allow' ? props.t('submitting') : props.t('allowOnce')}
-          </button>
-          <button type="button" className="arf-btn arf-btn-primary" disabled={!editable || noteTooLong} onClick={() => { void reject(true) }}>
-            {rejectLabel}
-          </button>
+        <div className="arf-action-row">
+          {canForward
+            ? (
+              <label className="arf-check">
+                <input
+                  type="checkbox"
+                  checked={forward}
+                  disabled={!editable || forced}
+                  onChange={(event) => { setForward(event.target.checked) }}
+                />
+                {forced ? props.t('forwardForced') : props.t('forwardReviewer')}
+              </label>
+            )
+            : null}
+          <div className="arf-actions">
+            <button type="button" className="arf-btn arf-btn-outline" disabled={!editable} onClick={() => { void allow() }}>
+              {busy === 'allow' ? props.t('submitting') : props.t('allowOnce')}
+            </button>
+            <button type="button" className="arf-btn arf-btn-primary" disabled={!editable || noteTooLong} onClick={() => { void reject(true) }}>
+              {rejectLabel}
+            </button>
+          </div>
         </div>
       </div>
     </div>
