@@ -23,4 +23,13 @@ describe('auto review feedback card geometry', () => {
     expect(card).toContain('max-width: var(--dsh-chat-content-width, 880px);')
     expect(card).toContain('box-sizing: border-box;')
   })
+
+  it('uses the official warning surface tokens for the card', () => {
+    const card = block('.arf-card')
+    expect(card).toContain('border: 1px solid var(--dsw-alias-state-warn-secondary, #f7ad31);')
+    expect(card).toContain('border-radius: var(--dsw-radius-xl, 20px);')
+    expect(card).toContain('background: var(--dsw-specific-input-major, #fff);')
+    expect(card).toContain('box-shadow: var(--dsw-shadow-lv2,')
+    expect(card).toContain('overflow: hidden;')
+  })
 })
