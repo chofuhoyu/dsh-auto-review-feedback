@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 — 2026-12-20
+
+- Renamed the plugin from `dsh-review-relay` to `dsh-auto-review-feedback`: the plugin row id is `auto-review-feedback`, client identifiers follow the new name, and the routes moved to `/api/auto-review-feedback/*`.
+- Renamed internal types and helpers from Relay to Feedback, and the card style prefix from `rr-` to `arf-`. Visible copy now uses「自动审查反馈」and `Auto review feedback`.
+- Existing profile rows and overrides must move from `review-relay` to `auto-review-feedback`. The configuration fields themselves are unchanged.
+
 ## 0.3.1 — 2026-11-13
 
 - Removed the hand-maintained README status lines. The package version, install source, and build behavior are already stated by the manifests and install sections. No functional changes.
