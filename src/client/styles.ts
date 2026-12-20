@@ -13,11 +13,9 @@ export const STYLES = `
 .arf-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
   width: 100%;
   max-width: var(--dsh-chat-content-width, 880px);
   box-sizing: border-box;
-  padding: 14px;
   overflow: hidden;
   border: 1px solid var(--dsw-alias-state-warn-secondary, #f7ad31);
   border-radius: var(--dsw-radius-xl, 20px);
@@ -27,11 +25,35 @@ export const STYLES = `
   font-size: 13px;
   line-height: 1.55;
 }
-.arf-card:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #247bbf); outline-offset: 2px; }
-.arf-head { display: flex; align-items: center; gap: 8px; }
-.arf-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dsw-alias-label-error, #d64545); flex: none; }
-.arf-title { font-weight: 600; flex: 1; min-width: 0; }
-.arf-waiting { color: var(--dsw-alias-label-tertiary, #6b7280); font-size: 12px; }
+.arf-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--dsw-alias-state-warn-tertiary, #fef5e7);
+  color: var(--dsw-alias-state-warn-primary, #f59e0b);
+  font-size: 13px;
+  line-height: 18px;
+}
+.arf-dot {
+  width: 6px;
+  height: 6px;
+  margin: 0 2px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.arf-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  max-height: var(--dsh-composer-text-max-height, 336px);
+  overflow-y: auto;
+  padding: 12px 16px 0;
+}
+.arf-body:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #247bbf); outline-offset: -2px; }
+.arf-title { color: var(--dsw-alias-label-primary, #1d2129); font-size: 15px; font-weight: 500; line-height: 24px; }
 .arf-meta { display: flex; gap: 10px; flex-wrap: wrap; color: var(--dsw-alias-label-tertiary, #6b7280); font-size: 12px; }
 .arf-tool { color: var(--dsw-alias-label-secondary, #4b5563); font-weight: 500; }
 .arf-section { display: flex; flex-direction: column; gap: 6px; }
@@ -80,7 +102,7 @@ export const STYLES = `
 .arf-counter[data-over="true"] { color: var(--dsw-alias-label-error, #d64545); }
 .arf-check { display: flex; align-items: center; gap: 8px; color: var(--dsw-alias-label-secondary, #4b5563); }
 .arf-check input { accent-color: var(--dsw-alias-brand-primary, #247bbf); }
-.arf-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.arf-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 14px 16px; }
 .arf-btn {
   appearance: none;
   border: 1px solid transparent;

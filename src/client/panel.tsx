@@ -257,103 +257,105 @@ export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): Re
       onCompositionStartCapture={() => { composing.current = true }}
       onCompositionEndCapture={() => { composing.current = false; compositionEnded.current = true }}
     >
-      <div className="arf-card" role="group" aria-label={props.t('dialog.aria')} tabIndex={0}>
-        <div className="arf-head">
+      <div className="arf-card">
+        <div className="arf-strip">
           <span className="arf-dot" aria-hidden="true" />
-          <span className="arf-title">{review === null ? props.t('title.plain') : props.t('title.review')}</span>
-          <span className="arf-waiting">{busy === null ? props.t('waiting') : props.t('submitting')}</span>
+          <span>{busy === null ? props.t('waiting') : props.t('submitting')}</span>
         </div>
-        <div className="arf-meta">
-          <span className="arf-tool">{props.t('tool')}: {approval.toolName}</span>
-          {approval.callId !== undefined && approval.callId !== ''
-            ? <span>{props.t('call', { id: approval.callId.slice(-8) })}</span>
-            : null}
-        </div>
-
-        {review !== null && typeof props.useChat === 'function'
-          ? <CommandDetail callId={approval.callId ?? ''} useChat={props.useChat} label={props.t('command')} />
-          : null}
-
-        <div className="arf-section">
-          <div className="arf-section-head">
-            <span className="arf-label">{review === null ? props.t('approvalReason') : props.t('reviewerReason')}</span>
-            {review !== null && translated !== undefined && props.config.showOriginal
-              ? (
-                <button type="button" className="arf-toggle" onClick={() => { setShowOriginalText((value) => !value) }}>
-                  {showOriginalText ? props.t('hideOriginal') : props.t('showOriginal')}
-                </button>
-              )
+        <div className="arf-body" role="group" aria-label={props.t('dialog.aria')} tabIndex={0}>
+          <div className="arf-title">{review === null ? props.t('title.plain') : props.t('title.review')}</div>
+          <div className="arf-meta">
+            <span className="arf-tool">{props.t('tool')}: {approval.toolName}</span>
+            {approval.callId !== undefined && approval.callId !== ''
+              ? <span>{props.t('call', { id: approval.callId.slice(-8) })}</span>
               : null}
           </div>
-          <div className="arf-reason" data-auto-review-feedback-reason="">{displayedReason}</div>
-          {review !== null && translation.status === 'loading' ? <div className="arf-status">{props.t('translating')}</div> : null}
-          {review !== null && translation.status === 'failed' ? <div className="arf-status">{props.t('translationFailed')}</div> : null}
-          {review !== null && translation.status === 'ok' && props.config.translate
-            ? <div className="arf-privacy">{props.t('translationPrivacy')}</div>
+
+          {review !== null && typeof props.useChat === 'function'
+            ? <CommandDetail callId={approval.callId ?? ''} useChat={props.useChat} label={props.t('command')} />
             : null}
-        </div>
 
-        {noteVisible
-          ? (
-            <div className="arf-note">
-              <label className="arf-label" htmlFor={noteId(approval.key)}>{props.t('noteLabel')}</label>
-              <textarea
-                id={noteId(approval.key)}
-                className="arf-textarea"
-                value={note}
-                placeholder={props.t('notePlaceholder')}
-                disabled={!editable}
-                rows={3}
-                onChange={(event) => { setNote(event.target.value) }}
-              />
-              <div className="arf-row">
-                <span className="arf-counter" data-over={noteTooLong}>{props.t('noteCounter', { count: String(note.length), max: String(props.config.noteMaxChars) })}</span>
-              </div>
-              {noteTooLong
-                ? <div className="arf-error" role="alert">{props.t('noteTooLong', { max: String(props.config.noteMaxChars) })}</div>
-                : null}
-            </div>
-          )
-          : null}
-
-        {canForward
-          ? (
-            <label className="arf-check">
-              <input
-                type="checkbox"
-                checked={forward}
-                disabled={!editable || forced}
-                onChange={(event) => { setForward(event.target.checked) }}
-              />
-              {forced ? props.t('forwardForced') : props.t('forwardReviewer')}
-            </label>
-          )
-          : null}
-
-        {error !== null
-          ? (
-            <div className="arf-error" role="alert">
-              <span>{formatError(error, props.config, props.t)}</span>
-              {error.code !== 'note-too-long'
+          <div className="arf-section">
+            <div className="arf-section-head">
+              <span className="arf-label">{review === null ? props.t('approvalReason') : props.t('reviewerReason')}</span>
+              {review !== null && translated !== undefined && props.config.showOriginal
                 ? (
-                  <>
-                    <button type="button" className="arf-btn arf-btn-ghost" disabled={!editable} onClick={() => { setError(null); void reject(true) }}>
-                      {props.t('retry')}
-                    </button>
-                    <button type="button" className="arf-btn arf-btn-ghost" disabled={!editable} onClick={() => { setError(null); void rejectWithoutNote() }}>
-                      {props.t('rejectWithoutNote')}
-                    </button>
-                  </>
+                  <button type="button" className="arf-toggle" onClick={() => { setShowOriginalText((value) => !value) }}>
+                    {showOriginalText ? props.t('hideOriginal') : props.t('showOriginal')}
+                  </button>
                 )
                 : null}
             </div>
-          )
-          : null}
+            <div className="arf-reason" data-auto-review-feedback-reason="">{displayedReason}</div>
+            {review !== null && translation.status === 'loading' ? <div className="arf-status">{props.t('translating')}</div> : null}
+            {review !== null && translation.status === 'failed' ? <div className="arf-status">{props.t('translationFailed')}</div> : null}
+            {review !== null && translation.status === 'ok' && props.config.translate
+              ? <div className="arf-privacy">{props.t('translationPrivacy')}</div>
+              : null}
+          </div>
 
-        {!editable && busy === null
-          ? <div className="arf-status">{aborted ? props.t('cancelled') : props.t('alreadySettled')}</div>
-          : null}
+          {noteVisible
+            ? (
+              <div className="arf-note">
+                <label className="arf-label" htmlFor={noteId(approval.key)}>{props.t('noteLabel')}</label>
+                <textarea
+                  id={noteId(approval.key)}
+                  className="arf-textarea"
+                  value={note}
+                  placeholder={props.t('notePlaceholder')}
+                  disabled={!editable}
+                  rows={3}
+                  onChange={(event) => { setNote(event.target.value) }}
+                />
+                <div className="arf-row">
+                  <span className="arf-counter" data-over={noteTooLong}>{props.t('noteCounter', { count: String(note.length), max: String(props.config.noteMaxChars) })}</span>
+                </div>
+                {noteTooLong
+                  ? <div className="arf-error" role="alert">{props.t('noteTooLong', { max: String(props.config.noteMaxChars) })}</div>
+                  : null}
+              </div>
+            )
+            : null}
 
+          {canForward
+            ? (
+              <label className="arf-check">
+                <input
+                  type="checkbox"
+                  checked={forward}
+                  disabled={!editable || forced}
+                  onChange={(event) => { setForward(event.target.checked) }}
+                />
+                {forced ? props.t('forwardForced') : props.t('forwardReviewer')}
+              </label>
+            )
+            : null}
+
+          {error !== null
+            ? (
+              <div className="arf-error" role="alert">
+                <span>{formatError(error, props.config, props.t)}</span>
+                {error.code !== 'note-too-long'
+                  ? (
+                    <>
+                      <button type="button" className="arf-btn arf-btn-ghost" disabled={!editable} onClick={() => { setError(null); void reject(true) }}>
+                        {props.t('retry')}
+                      </button>
+                      <button type="button" className="arf-btn arf-btn-ghost" disabled={!editable} onClick={() => { setError(null); void rejectWithoutNote() }}>
+                        {props.t('rejectWithoutNote')}
+                      </button>
+                    </>
+                  )
+                  : null}
+              </div>
+            )
+            : null}
+
+          {!editable && busy === null
+            ? <div className="arf-status">{aborted ? props.t('cancelled') : props.t('alreadySettled')}</div>
+            : null}
+
+        </div>
         <div className="arf-actions">
           <button type="button" className="arf-btn arf-btn-outline" disabled={!editable} onClick={() => { void allow() }}>
             {busy === 'allow' ? props.t('submitting') : props.t('allowOnce')}

@@ -32,4 +32,18 @@ describe('auto review feedback card geometry', () => {
     expect(card).toContain('box-shadow: var(--dsw-shadow-lv2,')
     expect(card).toContain('overflow: hidden;')
   })
+
+  it('gives the card the official warning strip', () => {
+    const strip = block('.arf-strip')
+    expect(strip).toContain('background: var(--dsw-alias-state-warn-tertiary, #fef5e7);')
+    expect(strip).toContain('color: var(--dsw-alias-state-warn-primary, #f59e0b);')
+    expect(strip).toContain('padding: 10px 16px;')
+  })
+
+  it('bounds the reviewing body like the official approval body', () => {
+    const body = block('.arf-body')
+    expect(body).toContain('max-height: var(--dsh-composer-text-max-height, 336px);')
+    expect(body).toContain('overflow-y: auto;')
+    expect(body).toContain('padding: 12px 16px 0;')
+  })
 })
