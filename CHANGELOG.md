@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.2 — 2026-12-21
 
 - Widened the approval card shortcuts from the focused card to the whole DSH window. While the card is waiting for an answer, `Enter` allows and `Esc` rejects from non-interactive page regions, and `Cmd/Ctrl+Enter` sends feedback. Editable fields, terminals, open menus or dialogs, and interactive controls keep their own keys.
 
