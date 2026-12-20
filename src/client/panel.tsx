@@ -213,12 +213,16 @@ export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): Re
     }
   }
 
+  const sendsWithNote = (noteVisible && note.trim() !== '') || (canForward && forward)
+
   const keydown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.defaultPrevented) return
     const target = event.target as HTMLElement
     const inEditable = target.closest('textarea, input, select, [contenteditable="true"], [contenteditable=""]') !== null
     const sendChord = event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey
-    if (sendChord) {
+    // A modified Enter only sends when the rejection would carry feedback;
+    // otherwise it must not become a hidden reject when nothing is sent.
+    if (sendChord && sendsWithNote) {
       event.preventDefault()
       event.stopPropagation()
       if (!event.repeat && !composing.current && !compositionEnded.current && !event.nativeEvent.isComposing && event.keyCode !== 229) void reject(true)
@@ -242,15 +246,15 @@ export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): Re
     else void reject(false)
   }
 
-  const sendsWithNote = (noteVisible && note.trim() !== '') || (canForward && forward)
   const rejectLabel = busy === 'reject'
     ? props.t('submitting')
     : sendsWithNote
       ? props.t('rejectWithNote')
       : props.t('reject')
   const allowHint = approvalShortcutHint('allow')
-  const sendHint = approvalShortcutHint('send')
-  const rejectHint = approvalShortcutHint('reject')
+  // Esc rejects without feedback, so it cannot stand in for a reject-and-send
+  // action. The hint follows the action the button performs right now.
+  const rejectHint = approvalShortcutHint(sendsWithNote ? 'send' : 'reject')
 
   return (
     <div
@@ -367,11 +371,10 @@ export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): Re
               type="button"
               className="arf-btn arf-btn-outline arf-btn-reject"
               disabled={!editable || noteTooLong}
-              aria-keyshortcuts={sendsWithNote ? `${sendHint.aria} ${rejectHint.aria}` : rejectHint.aria}
+              aria-keyshortcuts={rejectHint.aria}
               onClick={() => { void reject(true) }}
             >
               {rejectLabel}
-              {sendsWithNote ? <ShortcutHint hint={sendHint} /> : null}
               <ShortcutHint hint={rejectHint} />
             </button>
             <button

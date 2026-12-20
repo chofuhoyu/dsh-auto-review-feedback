@@ -140,3 +140,20 @@ Result: typecheck clean; **140 tests across 16 files** pass; Host/client builds 
 New coverage asserts the seat padding and content-width cap, the warning strip and body token contract, the action-row structure, the reject-before-allow order, the shortcut hint markup and `aria-keyshortcuts` values, and the keyboard paths (Enter allow, Escape plain reject and textarea blur, Cmd/Ctrl+Enter send from the field or the rest of the card, repeat and IME guards).
 
 A one-off headless Chrome render of the server-rendered markup with the injected stylesheet (950px frame, simulated 680px chat width) showed the 680px card centered inside the column with the strip, note field, action row, and keycaps intact. The temporary render spec was deleted. A live DSH Web UI click-through with the right-side panel open is still pending.
+
+## Approval shortcut hint correction
+
+- Date: 2026-12-21
+- Reference: installed DSH Desktop `0.3.0-rc.4`; the official `dsh-client-ui-approval` card uses plain `Enter` for allow and `Esc` for reject.
+
+The reject button used to advertise two different actions at once: when a rejection would send feedback it rendered both the send chord and `Esc`, so the keycaps read as one `Cmd+Enter+Esc` chord, and `aria-keyshortcuts` named both shortcuts for a button that only sends. `Esc` actually rejects without sending, and the send chord also committed a rejection when there was nothing to send.
+
+The reject button now advertises only its current action: the send chord while the rejection will carry a note or the forwarded reviewer reason, otherwise `Esc`. `Cmd/Ctrl+Enter` is ignored when nothing would be sent. Each hint and `aria-keyshortcuts` value describes the same single action.
+
+Automated verification:
+
+```sh
+npm run check
+```
+
+Result: typecheck clean; **141 tests across 16 files** pass; Host/client builds succeed; `npm run verify:client` reports the loader wrapper, factory, inject list, and priority-0 selection as valid. The unit coverage asserts the one-hint-per-action markup, the send-only `aria-keyshortcuts` value, the plain-reject hint after clearing feedback, and that Cmd/Ctrl+Enter no longer answers the approval when nothing would be sent.

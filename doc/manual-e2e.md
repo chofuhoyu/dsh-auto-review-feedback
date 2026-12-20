@@ -43,15 +43,17 @@ log for failures.
 - Open a session with the right-side panel visible: the review card stays
   centered in the chat column at the same width as the official approval card
   and never reaches into the session panel.
-- The action buttons show muted keycaps beside their labels (`Enter`, `Esc`, and
-  the platform's send chord). With focus in the card but outside the note field,
-  `Enter` allows and `Esc` rejects without forwarding. In the note field,
-  `Enter` inserts a newline, Cmd/Ctrl+Enter sends the note with the rejection,
-  and `Esc` only leaves the field; with focus back in the card, `Esc` rejects
-  without forwarding.
-- The send keycap is shown only when the reject action would actually send a
-  note or the reviewer reason (for example, it disappears with
-  `forwardMode: never` and an empty note).
+- Each action button shows only the keycap for its current action: the allow
+  button shows `Enter`; a reject-and-send action shows only the platform's
+  `Cmd/Ctrl+Enter`; a plain reject shows only `Esc`. With focus in the card but
+  outside the note field, `Enter` allows and `Esc` rejects without forwarding.
+  In the note field, `Enter` inserts a newline, `Cmd/Ctrl+Enter` sends the note
+  with the rejection, and `Esc` only leaves the field; with focus back in the
+  card, `Esc` rejects without forwarding.
+- The send chord replaces the `Esc` keycap only when the reject action would
+  actually send a note or the reviewer reason (with `forwardMode: never` and an
+  empty note, the button shows `Esc` again). With nothing to send,
+  `Cmd/Ctrl+Enter` does not answer the approval.
 - Checkbox under `forwardMode: always` is checked and disabled; under `never`
   it is hidden and the note still sends.
 - `noteEnabled: false` hides the textarea; the card still translates/forwards.

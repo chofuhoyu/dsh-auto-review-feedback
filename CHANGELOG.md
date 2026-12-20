@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fixed the approval shortcut hints so each action button shows only the chord for its current action: the reject-and-send button now shows `Cmd/Ctrl+Enter` without an adjacent `Esc`, and the plain reject button shows `Esc`. `Cmd/Ctrl+Enter` no longer rejects when there is no note or reviewer reason to send, and `aria-keyshortcuts` names only the active chord.
+
 ## 0.5.0 — 2026-12-21
 
 - Matched the official approval card's composer geometry and styling: the review card now uses the chat content width, side clearance, warning strip, body and action-row padding, reject-then-allow hierarchy, and button tokens instead of spanning into the session panel.

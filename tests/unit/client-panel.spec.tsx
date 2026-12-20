@@ -129,12 +129,12 @@ describe('auto review feedback panel', () => {
     expect(html).toMatch(/<button[^>]*arf-btn-primary[^>]*>Allow once/)
   })
 
-  it('puts the send and reject shortcut keycaps inside the reject action', () => {
+  it('puts only the send chord inside a reject action that sends feedback', () => {
     const html = render()
     const reject = /<button[^>]*arf-btn-reject[\s\S]*?<\/button>/.exec(html)?.[0] ?? ''
     expect(reject).toContain('aria-hidden="true"')
-    expect(reject).toContain('<kbd>Esc</kbd>')
-    expect(reject).toMatch(/aria-keyshortcuts="(?:Meta|Control)\+Enter Escape"/)
+    expect(reject).not.toContain('Esc')
+    expect(reject).toMatch(/aria-keyshortcuts="(?:Meta|Control)\+Enter"/)
   })
 
   it('shows only Enter inside the allow action', () => {
@@ -148,6 +148,7 @@ describe('auto review feedback panel', () => {
     const html = render({ config: { ...baseConfig, forwardMode: 'never' } })
     const reject = /<button[^>]*arf-btn-reject[\s\S]*?<\/button>/.exec(html)?.[0] ?? ''
     expect(reject).toContain('aria-keyshortcuts="Escape"')
+    expect(reject).toContain('<kbd>Esc</kbd>')
     expect(reject).not.toContain('Enter')
   })
 })

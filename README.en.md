@@ -60,7 +60,7 @@ When Auto review denies and asks, the plugin replaces the official card in the s
 - rejecting with no note and no forwarding is a plain rejection and forwards nothing;
 - allowing never submits a note and never forwards feedback.
 
-The card follows the official approval card's chat-column width, warning strip, action row, and button hierarchy, staying inside the chat column instead of reaching into the session panel. Available shortcuts appear as muted keycaps inside the action buttons: with focus in the card but outside the note field, `Enter` allows and `Esc` rejects without forwarding; in the note field, `Enter` inserts a newline, `Cmd/Ctrl+Enter` sends the note (or reviewer reason) with the rejection, and `Esc` leaves the field first.
+The card follows the official approval card's chat-column width, warning strip, action row, and button hierarchy, staying inside the chat column instead of reaching into the session panel. Each action button shows only the muted keycap for its current action: with focus in the card but outside the note field, `Enter` allows and `Esc` rejects without forwarding. When the note has content or the reviewer reason is selected for forwarding, the reject button reads “Reject and send note” and shows only `Cmd/Ctrl+Enter`; with nothing to send it reads “Reject” and shows `Esc`. In the note field, `Enter` inserts a newline, `Esc` leaves the field first, and `Cmd/Ctrl+Enter` sends the note with the rejection. The send chord is active only when there is feedback to send.
 
 After a rejection, the denied tool result gains one extra text block before it is committed:
 

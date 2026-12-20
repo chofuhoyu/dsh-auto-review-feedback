@@ -208,8 +208,9 @@ describe('auto review feedback panel interactions', () => {
     const allow = screen.getByRole('button', { name: 'Allow once' })
     const reject = screen.getByRole('button', { name: 'Reject and send note' })
     expect(allow.getAttribute('aria-keyshortcuts')).toBe('Enter')
-    expect(reject.getAttribute('aria-keyshortcuts')).toMatch(/(?:Meta|Control)\+Enter Escape/)
-    expect(reject.textContent).toContain('Esc')
+    expect(reject.getAttribute('aria-keyshortcuts')).toMatch(/^(?:Meta|Control)\+Enter$/)
+    expect(reject.textContent).toContain('Enter')
+    expect(reject.textContent).not.toContain('Esc')
   })
 
   it('uses the official strip, scroll body, and action-row structure', () => {
@@ -271,6 +272,18 @@ describe('auto review feedback panel interactions', () => {
     fireEvent.keyDown(screen.getByRole('group'), { key: 'Enter', ctrlKey: true })
     await waitFor(() => { expect(matched.approval.answer).toHaveBeenCalledWith('rejected') })
     expect(fetchMock.mock.calls.some(call => String(call[0]).includes('/note'))).toBe(true)
+  })
+
+  it('ignores the send chord when the rejection would send nothing', () => {
+    const matched = makeMatched()
+    routeFetch()
+    renderPanel({}, matched)
+    fireEvent.click(screen.getByRole('checkbox'))
+    const group = screen.getByRole('group')
+    fireEvent.keyDown(group, { key: 'Enter', metaKey: true })
+    fireEvent.keyDown(group, { key: 'Enter', ctrlKey: true })
+    expect(matched.approval.answer).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Reject' }).getAttribute('aria-keyshortcuts')).toBe('Escape')
   })
 
   it('leaves plain Enter in the note field to the textarea', () => {

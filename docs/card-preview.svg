@@ -43,8 +43,8 @@
     <path d="M76 469l3 3 5-6" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
     <text x="96" y="474" font-family="Inter, 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-size="13" fill="#4b5563">一并转交审查意见原文</text>
 
-    <rect x="340" y="451" width="214" height="36" rx="12" fill="#ffffff" stroke="#d8dde6" stroke-opacity="0.9"/>
-    <text x="354" y="473" font-family="Inter, 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-size="14" fill="#1d2129">拒绝并发送说明<tspan dx="5" font-size="12" fill="#6b7280">⌘ Enter</tspan><tspan dx="4" font-size="12" fill="#6b7280">Esc</tspan></text>
+    <rect x="364" y="451" width="190" height="36" rx="12" fill="#ffffff" stroke="#d8dde6" stroke-opacity="0.9"/>
+    <text x="378" y="473" font-family="Inter, 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-size="14" fill="#1d2129">拒绝并发送说明<tspan dx="5" font-size="12" fill="#6b7280">⌘ Enter</tspan></text>
     <rect x="562" y="451" width="126" height="36" rx="12" fill="#247bbf"/>
     <text x="579" y="473" font-family="Inter, 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-size="14" fill="#ffffff">允许一次<tspan dx="5" font-size="12" fill="#c7dcee">Enter</tspan></text>
   </g>
