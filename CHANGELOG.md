@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1 — 2026-12-21
 
 - Fixed the approval shortcut hints so each action button shows only the chord for its current action: the reject-and-send button now shows `Cmd/Ctrl+Enter` without an adjacent `Esc`, and the plain reject button shows `Esc`. `Cmd/Ctrl+Enter` no longer rejects when there is no note or reviewer reason to send, and `aria-keyshortcuts` names only the active chord.
 
