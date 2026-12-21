@@ -3,28 +3,64 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { globalApprovalShortcut } from '../../src/client/global-shortcuts.js'
 import { shortcutInput } from './shortcut-harness.js'
 
-const state = { editable: true, sendsWithNote: true }
+const state = { editable: true }
+const WINDOWS = 'Win32'
+const MAC = 'MacIntel'
 
 afterEach(() => { document.body.innerHTML = '' })
 
 describe('DSH-wide approval shortcuts', () => {
-  it('resolves allow, plain reject, and the send chord from the page', () => {
-    expect(globalApprovalShortcut(shortcutInput().input, state)).toEqual({ action: 'allow' })
-    expect(globalApprovalShortcut(shortcutInput({ gesture: { code: 'Escape' } }).input, state))
-      .toEqual({ action: 'reject' })
-    expect(globalApprovalShortcut(shortcutInput({ gesture: { code: 'Enter', meta: true } }).input, state))
-      .toEqual({ action: 'send' })
-    expect(globalApprovalShortcut(shortcutInput({ gesture: { code: 'Enter', control: true } }).input, state))
-      .toEqual({ action: 'send' })
+  it('allows with Ctrl+Enter and rejects with Alt+Enter from the page', () => {
+    expect(globalApprovalShortcut(
+      shortcutInput({ gesture: { code: 'Enter', control: true } }).input,
+      state,
+      WINDOWS,
+    )).toEqual({ action: 'allow' })
+    expect(globalApprovalShortcut(
+      shortcutInput({ gesture: { code: 'Enter', alt: true } }).input,
+      state,
+      WINDOWS,
+    )).toEqual({ action: 'reject' })
   })
 
-  it('does not send the chord when the rejection would carry nothing', () => {
-    const input = shortcutInput({ gesture: { code: 'Enter', meta: true } }).input
-    expect(globalApprovalShortcut(input, { ...state, sendsWithNote: false })).toBeNull()
+  it('uses Command+Enter on Apple platforms and ignores Control+Enter there', () => {
+    expect(globalApprovalShortcut(
+      shortcutInput({ gesture: { code: 'Enter', meta: true } }).input,
+      state,
+      MAC,
+    )).toEqual({ action: 'allow' })
+    expect(globalApprovalShortcut(
+      shortcutInput({ gesture: { code: 'Enter', control: true } }).input,
+      state,
+      MAC,
+    )).toBeNull()
+    expect(globalApprovalShortcut(
+      shortcutInput({ gesture: { code: 'Enter', alt: true } }).input,
+      state,
+      MAC,
+    )).toEqual({ action: 'reject' })
+  })
+
+  it('does not treat plain Enter or Escape as approval shortcuts', () => {
+    expect(globalApprovalShortcut(shortcutInput().input, state, WINDOWS)).toBeNull()
+    expect(globalApprovalShortcut(
+      shortcutInput({ gesture: { code: 'Escape' } }).input,
+      state,
+      WINDOWS,
+    )).toBeNull()
   })
 
   it('does not act when the approval is no longer editable', () => {
-    expect(globalApprovalShortcut(shortcutInput().input, { ...state, editable: false })).toBeNull()
+    expect(globalApprovalShortcut(
+      shortcutInput({ gesture: { code: 'Enter', control: true } }).input,
+      { ...state, editable: false },
+      WINDOWS,
+    )).toBeNull()
+    expect(globalApprovalShortcut(
+      shortcutInput({ gesture: { code: 'Enter', alt: true } }).input,
+      { ...state, editable: false },
+      WINDOWS,
+    )).toBeNull()
   })
 
   it('leaves every key aimed inside a review card to the card handler', () => {
@@ -33,46 +69,82 @@ describe('DSH-wide approval shortcuts', () => {
     const child = document.createElement('span')
     card.append(child)
     document.body.append(card)
-    expect(globalApprovalShortcut(shortcutInput({ context: { target: child } }).input, state)).toBeNull()
+    expect(globalApprovalShortcut(
+      shortcutInput({ gesture: { code: 'Enter', control: true }, context: { target: child } }).input,
+      state,
+      WINDOWS,
+    )).toBeNull()
+    expect(globalApprovalShortcut(
+      shortcutInput({ gesture: { code: 'Enter', alt: true }, context: { target: child } }).input,
+      state,
+      WINDOWS,
+    )).toBeNull()
   })
 
   it.each(['button', 'a', 'summary', 'select', 'textarea', 'input'])(
-    'leaves the key to a %s control',
+    'leaves the confirm chord to a %s control',
     (tag) => {
       const control = document.createElement(tag)
       if (tag === 'a') control.setAttribute('href', '#')
       document.body.append(control)
-      expect(globalApprovalShortcut(shortcutInput({ context: { target: control } }).input, state)).toBeNull()
+      expect(globalApprovalShortcut(
+        shortcutInput({ gesture: { code: 'Enter', control: true }, context: { target: control } }).input,
+        state,
+        WINDOWS,
+      )).toBeNull()
     },
   )
 
   it.each(['menuitem', 'option', 'tab', 'checkbox', 'textbox'])(
-    'leaves the key to another %s role',
+    'leaves the reject chord to another %s role',
     (role) => {
       const control = document.createElement('div')
       control.setAttribute('role', role)
       document.body.append(control)
-      expect(globalApprovalShortcut(shortcutInput({ context: { target: control } }).input, state)).toBeNull()
+      expect(globalApprovalShortcut(
+        shortcutInput({ gesture: { code: 'Enter', alt: true }, context: { target: control } }).input,
+        state,
+        WINDOWS,
+      )).toBeNull()
     },
   )
 
   it('leaves editable fields, terminals, and open menus or dialogs alone', () => {
-    expect(globalApprovalShortcut(shortcutInput({ context: { region: 'editable' } }).input, state)).toBeNull()
-    expect(globalApprovalShortcut(shortcutInput({ context: { region: 'terminal' } }).input, state)).toBeNull()
-    expect(globalApprovalShortcut(shortcutInput({ context: { modal: 'dialog' } }).input, state)).toBeNull()
+    for (const context of [{ region: 'editable' }, { region: 'terminal' }, { modal: 'dialog' }] as const) {
+      expect(globalApprovalShortcut(
+        shortcutInput({ gesture: { code: 'Enter', control: true }, context }).input,
+        state,
+        WINDOWS,
+      )).toBeNull()
+      expect(globalApprovalShortcut(
+        shortcutInput({ gesture: { code: 'Enter', alt: true }, context }).input,
+        state,
+        WINDOWS,
+      )).toBeNull()
+    }
   })
 
-  it('ignores prevented, composing, repeated, and modified input', () => {
+  it('ignores prevented, composing, repeated, and extra-modifier input', () => {
     for (const gesture of [
-      { defaultPrevented: true },
-      { composing: true },
-      { repeat: true },
-      { shift: true },
-      { alt: true },
+      { defaultPrevented: true, control: true },
+      { composing: true, control: true },
+      { repeat: true, control: true },
+      { shift: true, control: true },
+      { alt: true, control: true },
+      { meta: true, control: true },
+      { shift: true, alt: true },
+      { meta: true, alt: true },
     ]) {
-      expect(globalApprovalShortcut(shortcutInput({ gesture }).input, state)).toBeNull()
+      expect(globalApprovalShortcut(
+        shortcutInput({ gesture: { code: 'Enter', ...gesture } }).input,
+        state,
+        WINDOWS,
+      )).toBeNull()
     }
-    expect(globalApprovalShortcut(shortcutInput({ gesture: { code: 'KeyA' } }).input, state)).toBeNull()
-    expect(globalApprovalShortcut(shortcutInput({ gesture: { code: 'Escape', meta: true } }).input, state)).toBeNull()
+    expect(globalApprovalShortcut(
+      shortcutInput({ gesture: { code: 'KeyA', control: true } }).input,
+      state,
+      WINDOWS,
+    )).toBeNull()
   })
 })

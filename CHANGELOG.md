@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Replaced the approval card's plain `Enter` / `Esc` shortcuts with platform chords: `Ctrl+Enter` allows once and `Alt+Enter` rejects on Windows and Linux, while `Cmd+Enter` allows once and `Option+Enter` rejects on macOS. Rejecting via the chord still sends the note or reviewer reason when the reject button would send feedback and otherwise rejects without forwarding. Plain `Enter` and `Esc` no longer answer an approval from the page, so ordinary chat input cannot accidentally approve a denied call.
+
 ## 0.5.2 — 2026-12-21
 
 - Widened the approval card shortcuts from the focused card to the whole DSH window. While the card is waiting for an answer, `Enter` allows and `Esc` rejects from non-interactive page regions, and `Cmd/Ctrl+Enter` sends feedback. Editable fields, terminals, open menus or dialogs, and interactive controls keep their own keys.

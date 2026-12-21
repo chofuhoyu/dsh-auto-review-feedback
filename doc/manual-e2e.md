@@ -43,25 +43,26 @@ log for failures.
 - Open a session with the right-side panel visible: the review card stays
   centered in the chat column at the same width as the official approval card
   and never reaches into the session panel.
-- Each action button shows only the keycap for its current action: the allow
-  button shows `Enter`; a reject-and-send action shows only the platform's
-  `Cmd/Ctrl+Enter`; a plain reject shows only `Esc`. While the card waits for
-  an answer, click a non-interactive part of the DSH window outside the card
-  (conversation text or sidebar background): `Enter` allows and `Esc` rejects
-  without forwarding. With note content or a forwarded reviewer reason,
-  `Cmd/Ctrl+Enter` sends it with the rejection from the same outside position.
-  With focus in the card but outside the note field, `Enter` allows and `Esc`
-  rejects without forwarding. In the note field, `Enter` inserts a newline,
-  `Cmd/Ctrl+Enter` sends the note with the rejection, and `Esc` only leaves the
-  field; with focus back in the card, `Esc` rejects without forwarding. A
-  focused action button still handles `Enter` itself.
+- Each action button shows the keycaps for its platform chord: allow shows
+  `Ctrl+Enter` on Windows/Linux and `Cmd+Enter` on macOS; reject shows
+  `Alt+Enter` on Windows/Linux and `Option+Enter` (⌥) on macOS, whether or not
+  the current action would send feedback. While the card waits for an answer,
+  click a non-interactive part of the DSH window outside the card
+  (conversation text or sidebar background): plain `Enter` and `Esc` do
+  nothing; `Ctrl/Cmd+Enter` allows once; `Alt/Option+Enter` performs the
+  reject button's current action, sending the note or forwarded reviewer
+  reason when present and otherwise rejecting without forwarding. With focus
+  in the card body, the same chords apply and plain `Enter` / `Esc` do
+  nothing. In the note field, `Enter` inserts a newline, `Esc` only leaves the
+  field, and the two chords still allow or reject (and reject submits the
+  note). A focused action button still handles plain `Enter` itself to
+  activate that button.
 - Leave focus in another editable field, a terminal, an open menu or dialog, or
-  on another interactive control: `Enter` and `Esc` keep that owner's behavior
-  and do not answer the review card.
-- The send chord replaces the `Esc` keycap only when the reject action would
-  actually send a note or the reviewer reason (with `forwardMode: never` and an
-  empty note, the button shows `Esc` again). With nothing to send,
-  `Cmd/Ctrl+Enter` does not answer the approval.
+  on another interactive control: the approval chords keep that owner's
+  behavior and do not answer the review card.
+- With `forwardMode: never` and an empty note, `Alt/Option+Enter` rejects
+  without making a feedback request, and the reject button still shows the
+  reject chord.
 - Checkbox under `forwardMode: always` is checked and disabled; under `never`
   it is hidden and the note still sends.
 - `noteEnabled: false` hides the textarea; the card still translates/forwards.

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PublicConfig } from '../../src/shared/types.js'
 import { AutoReviewFeedbackPanel, type AutoReviewFeedbackPanelProps } from '../../src/client/panel.js'
 import { FeedbackToastView, disposeFeedbackToast } from '../../src/client/toast.js'
@@ -93,7 +93,12 @@ function routeFetch(handlers: { translation?: () => Response; note?: () => Respo
   return mock
 }
 
+beforeEach(() => {
+  document.documentElement.dataset.platform = 'Win32'
+})
+
 afterEach(() => {
+  delete document.documentElement.dataset.platform
   cleanup()
   disposeFeedbackToast()
   disposeDeliveryWatch()
@@ -211,9 +216,11 @@ describe('auto review feedback panel interactions', () => {
     renderPanel()
     const allow = screen.getByRole('button', { name: 'Allow once' })
     const reject = screen.getByRole('button', { name: 'Reject and send note' })
-    expect(allow.getAttribute('aria-keyshortcuts')).toBe('Enter')
-    expect(reject.getAttribute('aria-keyshortcuts')).toMatch(/^(?:Meta|Control)\+Enter$/)
+    expect(allow.getAttribute('aria-keyshortcuts')).toBe('Control+Enter')
+    expect(reject.getAttribute('aria-keyshortcuts')).toBe('Alt+Enter')
+    expect(allow.textContent).toContain('Ctrl')
     expect(reject.textContent).toContain('Enter')
+    expect(reject.textContent).toContain('Alt')
     expect(reject.textContent).not.toContain('Esc')
   })
 
@@ -240,50 +247,95 @@ describe('auto review feedback panel interactions', () => {
     expect(screen.getByText('irreversible delete of build/')).toBeTruthy()
   })
 
-  it('allows with Enter while focus is in the card body', async () => {
+  it('allows with Ctrl+Enter while focus is in the card body', async () => {
     const matched = makeMatched()
     renderPanel({}, matched)
-    fireEvent.keyDown(screen.getByRole('group'), { key: 'Enter' })
+    fireEvent.keyDown(screen.getByRole('group'), { key: 'Enter', ctrlKey: true })
     await waitFor(() => { expect(matched.approval.answer).toHaveBeenCalledWith('allowed-once') })
   })
 
-  it('allows with Enter while focus is elsewhere in DSH', async () => {
+  it('allows with Ctrl+Enter while focus is elsewhere in DSH', async () => {
     const matched = makeMatched()
     const { shortcutHarness } = renderPanel({}, matched)
-    act(() => { shortcutHarness.emit(shortcutInput().input) })
+    const { input, consume } = shortcutInput({ gesture: { code: 'Enter', control: true } })
+    act(() => { shortcutHarness.emit(input) })
     await waitFor(() => { expect(matched.approval.answer).toHaveBeenCalledWith('allowed-once') })
+    expect(consume).toHaveBeenCalledOnce()
   })
 
-  it('rejects with Escape while focus is elsewhere in DSH without sending the note', async () => {
+  it('does not treat plain Enter or Escape as approval decisions on the page', () => {
+    const matched = makeMatched()
+    const { shortcutHarness } = renderPanel({}, matched)
+    const plainEnter = shortcutInput()
+    const escape = shortcutInput({ gesture: { code: 'Escape' } })
+    act(() => {
+      shortcutHarness.emit(plainEnter.input)
+      shortcutHarness.emit(escape.input)
+    })
+    expect(plainEnter.consume).not.toHaveBeenCalled()
+    expect(escape.consume).not.toHaveBeenCalled()
+    expect(matched.approval.answer).not.toHaveBeenCalled()
+  })
+
+  it('does not treat plain Enter or Escape as approval decisions in the card body', () => {
+    const matched = makeMatched()
+    renderPanel({}, matched)
+    const group = screen.getByRole('group')
+    fireEvent.keyDown(group, { key: 'Enter' })
+    fireEvent.keyDown(group, { key: 'Escape' })
+    expect(matched.approval.answer).not.toHaveBeenCalled()
+  })
+
+  it('rejects with Alt+Enter from the page and sends the note', async () => {
     const matched = makeMatched()
     const fetchMock = routeFetch()
     const { shortcutHarness } = renderPanel({}, matched)
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'use pnpm clean' } })
-    act(() => { shortcutHarness.emit(shortcutInput({ gesture: { code: 'Escape' } }).input) })
+    const { input, consume } = shortcutInput({ gesture: { code: 'Enter', alt: true } })
+    act(() => { shortcutHarness.emit(input) })
+    await waitFor(() => { expect(matched.approval.answer).toHaveBeenCalledWith('rejected') })
+    expect(fetchMock.mock.calls.some(call => String(call[0]).includes('/note'))).toBe(true)
+    expect(consume).toHaveBeenCalledOnce()
+  })
+
+  it('rejects with Alt+Enter from the card body and sends the note', async () => {
+    const matched = makeMatched()
+    const fetchMock = routeFetch()
+    renderPanel({}, matched)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'use pnpm clean' } })
+    fireEvent.keyDown(screen.getByRole('group'), { key: 'Enter', altKey: true })
+    await waitFor(() => { expect(matched.approval.answer).toHaveBeenCalledWith('rejected') })
+    expect(fetchMock.mock.calls.some(call => String(call[0]).includes('/note'))).toBe(true)
+  })
+
+  it('rejects without feedback with Alt+Enter when nothing would be sent', async () => {
+    const matched = makeMatched()
+    const fetchMock = routeFetch()
+    const { shortcutHarness } = renderPanel({ config: { ...baseConfig, forwardMode: 'never' } }, matched)
+    act(() => { shortcutHarness.emit(shortcutInput({ gesture: { code: 'Enter', alt: true } }).input) })
     await waitFor(() => { expect(matched.approval.answer).toHaveBeenCalledWith('rejected') })
     expect(fetchMock.mock.calls.some(call => String(call[0]).includes('/note'))).toBe(false)
   })
 
-  it.each([{ meta: true }, { control: true }])(
-    'sends feedback with the global send chord (%o)',
-    async (modifier) => {
-      const matched = makeMatched()
-      const fetchMock = routeFetch()
-      const { shortcutHarness } = renderPanel({}, matched)
-      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'use pnpm clean' } })
-      act(() => { shortcutHarness.emit(shortcutInput({ gesture: { code: 'Enter', ...modifier } }).input) })
-      await waitFor(() => { expect(matched.approval.answer).toHaveBeenCalledWith('rejected') })
-      expect(fetchMock.mock.calls.some(call => String(call[0]).includes('/note'))).toBe(true)
-    },
-  )
-
-  it('ignores the global send chord when there is nothing to send', async () => {
+  it('uses Command+Enter on Apple platforms and ignores Control+Enter there', async () => {
+    document.documentElement.dataset.platform = 'MacIntel'
     const matched = makeMatched()
-    const { shortcutHarness } = renderPanel({ config: { ...baseConfig, forwardMode: 'never' } }, matched)
+    const { shortcutHarness } = renderPanel({}, matched)
+    act(() => { shortcutHarness.emit(shortcutInput({ gesture: { code: 'Enter', control: true } }).input) })
+    expect(matched.approval.answer).not.toHaveBeenCalled()
     const { input, consume } = shortcutInput({ gesture: { code: 'Enter', meta: true } })
     act(() => { shortcutHarness.emit(input) })
-    expect(consume).not.toHaveBeenCalled()
-    expect(matched.approval.answer).not.toHaveBeenCalled()
+    await waitFor(() => { expect(matched.approval.answer).toHaveBeenCalledWith('allowed-once') })
+    expect(consume).toHaveBeenCalledOnce()
+  })
+
+  it('rejects with Option+Enter on Apple platforms', async () => {
+    document.documentElement.dataset.platform = 'MacIntel'
+    const matched = makeMatched()
+    routeFetch()
+    const { shortcutHarness } = renderPanel({}, matched)
+    act(() => { shortcutHarness.emit(shortcutInput({ gesture: { code: 'Enter', alt: true } }).input) })
+    await waitFor(() => { expect(matched.approval.answer).toHaveBeenCalledWith('rejected') })
   })
 
   it('stops answering from the page after the approval is cancelled', async () => {
@@ -292,24 +344,26 @@ describe('auto review feedback panel interactions', () => {
     const { shortcutHarness } = renderPanel({}, matched)
     act(() => { controller.abort() })
     await waitFor(() => { expect(screen.getByText('This approval was cancelled')).toBeTruthy() })
-    act(() => { shortcutHarness.emit(shortcutInput().input) })
+    act(() => { shortcutHarness.emit(shortcutInput({ gesture: { code: 'Enter', control: true } }).input) })
     expect(matched.approval.answer).not.toHaveBeenCalled()
   })
 
-  it('leaves page keys to editable fields, terminals, menus, and other controls', () => {
+  it('leaves page chords to editable fields, terminals, menus, and other controls', () => {
     const matched = makeMatched()
     const { shortcutHarness } = renderPanel({}, matched)
     const button = document.createElement('button')
     document.body.append(button)
     try {
       for (const { input, consume } of [
-        shortcutInput({ context: { target: button } }),
-        shortcutInput({ context: { region: 'editable' } }),
-        shortcutInput({ context: { region: 'terminal' } }),
-        shortcutInput({ context: { modal: 'dialog' } }),
-        shortcutInput({ gesture: { defaultPrevented: true } }),
-        shortcutInput({ gesture: { composing: true } }),
-        shortcutInput({ gesture: { repeat: true } }),
+        shortcutInput({ gesture: { code: 'Enter', control: true }, context: { target: button } }),
+        shortcutInput({ gesture: { code: 'Enter', control: true }, context: { region: 'editable' } }),
+        shortcutInput({ gesture: { code: 'Enter', control: true }, context: { region: 'terminal' } }),
+        shortcutInput({ gesture: { code: 'Enter', control: true }, context: { modal: 'dialog' } }),
+        shortcutInput({ gesture: { code: 'Enter', control: true, defaultPrevented: true } }),
+        shortcutInput({ gesture: { code: 'Enter', control: true, composing: true } }),
+        shortcutInput({ gesture: { code: 'Enter', control: true, repeat: true } }),
+        shortcutInput({ gesture: { code: 'Enter', alt: true }, context: { region: 'editable' } }),
+        shortcutInput({ gesture: { code: 'Enter', alt: true }, context: { region: 'terminal' } }),
       ]) {
         shortcutHarness.emit(input)
         expect(consume).not.toHaveBeenCalled()
@@ -327,47 +381,26 @@ describe('auto review feedback panel interactions', () => {
     expect(shortcutHarness.listeners.size).toBe(0)
   })
 
-  it('rejects with Escape without sending the note', async () => {
-    const matched = makeMatched()
-    const fetchMock = routeFetch()
-    renderPanel({}, matched)
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'use pnpm clean' } })
-    fireEvent.keyDown(screen.getByRole('group'), { key: 'Escape' })
-    await waitFor(() => { expect(matched.approval.answer).toHaveBeenCalledWith('rejected') })
-    expect(fetchMock.mock.calls.some(call => String(call[0]).includes('/note'))).toBe(false)
-  })
-
-  it('submits the note with Cmd+Enter while the note field is focused', async () => {
+  it('allows with Ctrl+Enter while the note field is focused without submitting the note', async () => {
     const matched = makeMatched()
     const fetchMock = routeFetch()
     renderPanel({}, matched)
     const textbox = screen.getByRole('textbox')
     fireEvent.change(textbox, { target: { value: 'use pnpm clean' } })
-    fireEvent.keyDown(textbox, { key: 'Enter', metaKey: true })
-    await waitFor(() => { expect(matched.approval.answer).toHaveBeenCalledWith('rejected') })
-    expect(fetchMock.mock.calls.some(call => String(call[0]).includes('/note'))).toBe(true)
+    fireEvent.keyDown(textbox, { key: 'Enter', ctrlKey: true })
+    await waitFor(() => { expect(matched.approval.answer).toHaveBeenCalledWith('allowed-once') })
+    expect(fetchMock.mock.calls.some(call => String(call[0]).includes('/note'))).toBe(false)
   })
 
-  it('submits the note with Ctrl+Enter from elsewhere in the card', async () => {
+  it('rejects with Alt+Enter and submits the note while the note field is focused', async () => {
     const matched = makeMatched()
     const fetchMock = routeFetch()
     renderPanel({}, matched)
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'use pnpm clean' } })
-    fireEvent.keyDown(screen.getByRole('group'), { key: 'Enter', ctrlKey: true })
+    const textbox = screen.getByRole('textbox')
+    fireEvent.change(textbox, { target: { value: 'use pnpm clean' } })
+    fireEvent.keyDown(textbox, { key: 'Enter', altKey: true })
     await waitFor(() => { expect(matched.approval.answer).toHaveBeenCalledWith('rejected') })
     expect(fetchMock.mock.calls.some(call => String(call[0]).includes('/note'))).toBe(true)
-  })
-
-  it('ignores the send chord when the rejection would send nothing', () => {
-    const matched = makeMatched()
-    routeFetch()
-    renderPanel({}, matched)
-    fireEvent.click(screen.getByRole('checkbox'))
-    const group = screen.getByRole('group')
-    fireEvent.keyDown(group, { key: 'Enter', metaKey: true })
-    fireEvent.keyDown(group, { key: 'Enter', ctrlKey: true })
-    expect(matched.approval.answer).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'Reject' }).getAttribute('aria-keyshortcuts')).toBe('Escape')
   })
 
   it('leaves plain Enter in the note field to the textarea', () => {
@@ -400,15 +433,15 @@ describe('auto review feedback panel interactions', () => {
     expect(matched.approval.answer).not.toHaveBeenCalled()
   })
 
-  it('ignores repeated Enter and the send chord while composing', () => {
+  it('ignores repeated chords and chords while composing', () => {
     const matched = makeMatched()
     routeFetch()
     renderPanel({}, matched)
     const group = screen.getByRole('group')
-    fireEvent.keyDown(group, { key: 'Enter', repeat: true })
+    fireEvent.keyDown(group, { key: 'Enter', ctrlKey: true, repeat: true })
     fireEvent.compositionStart(group)
-    fireEvent.keyDown(group, { key: 'Enter' })
-    fireEvent.keyDown(group, { key: 'Enter', metaKey: true })
+    fireEvent.keyDown(group, { key: 'Enter', ctrlKey: true })
+    fireEvent.keyDown(group, { key: 'Enter', altKey: true })
     expect(matched.approval.answer).not.toHaveBeenCalled()
   })
 })

@@ -132,26 +132,28 @@ describe('auto review feedback panel', () => {
     expect(html).toMatch(/<button[^>]*arf-btn-primary[^>]*>Allow once/)
   })
 
-  it('puts only the send chord inside a reject action that sends feedback', () => {
+  it('puts only the reject chord inside a reject action that sends feedback', () => {
     const html = render()
     const reject = /<button[^>]*arf-btn-reject[\s\S]*?<\/button>/.exec(html)?.[0] ?? ''
     expect(reject).toContain('aria-hidden="true"')
     expect(reject).not.toContain('Esc')
-    expect(reject).toMatch(/aria-keyshortcuts="(?:Meta|Control)\+Enter"/)
+    expect(reject).toContain('aria-keyshortcuts="Alt+Enter"')
+    expect(reject).toMatch(/Alt|⌥/)
   })
 
-  it('shows only Enter inside the allow action', () => {
+  it('shows the confirm chord inside the allow action', () => {
     const html = render()
     const allow = /<button[^>]*arf-btn-primary[\s\S]*?<\/button>/.exec(html)?.[0] ?? ''
-    expect(allow).toContain('aria-keyshortcuts="Enter"')
+    expect(allow).toMatch(/aria-keyshortcuts="(?:Meta|Control)\+Enter"/)
+    expect(allow).toMatch(/Ctrl|⌘/)
     expect(allow).toContain('<kbd>Enter</kbd>')
   })
 
-  it('drops the send shortcut hint when the action would not send anything', () => {
+  it('keeps the reject shortcut hint when the action would not send anything', () => {
     const html = render({ config: { ...baseConfig, forwardMode: 'never' } })
     const reject = /<button[^>]*arf-btn-reject[\s\S]*?<\/button>/.exec(html)?.[0] ?? ''
-    expect(reject).toContain('aria-keyshortcuts="Escape"')
-    expect(reject).toContain('<kbd>Esc</kbd>')
-    expect(reject).not.toContain('Enter')
+    expect(reject).toContain('aria-keyshortcuts="Alt+Enter"')
+    expect(reject).toMatch(/Alt|⌥/)
+    expect(reject).not.toContain('Esc')
   })
 })

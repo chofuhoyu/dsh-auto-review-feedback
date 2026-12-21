@@ -1,20 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { approvalShortcutHint } from '../../src/client/shortcuts.js'
+import { approvalShortcutAction, approvalShortcutHint } from '../../src/client/shortcuts.js'
+
+const plain = { meta: false, control: false, alt: false, shift: false }
 
 describe('approval shortcut hints', () => {
-  it('uses the plain official keys for allow and reject', () => {
-    expect(approvalShortcutHint('allow')).toEqual({ keys: ['Enter'], aria: 'Enter' })
-    expect(approvalShortcutHint('reject')).toEqual({ keys: ['Esc'], aria: 'Escape' })
+  it('shows Ctrl+Enter for allow and Alt+Enter for reject outside Apple platforms', () => {
+    for (const platform of ['Win32', 'Linux x86_64']) {
+      expect(approvalShortcutHint('allow', platform)).toEqual({ keys: ['Ctrl', '+', 'Enter'], aria: 'Control+Enter' })
+      expect(approvalShortcutHint('reject', platform)).toEqual({ keys: ['Alt', '+', 'Enter'], aria: 'Alt+Enter' })
+    }
   })
 
-  it('uses the Command glyph for send on Apple platforms', () => {
-    expect(approvalShortcutHint('send', 'MacIntel')).toEqual({ keys: ['⌘', 'Enter'], aria: 'Meta+Enter' })
-    expect(approvalShortcutHint('send', 'darwin')).toEqual({ keys: ['⌘', 'Enter'], aria: 'Meta+Enter' })
-  })
-
-  it('spells the Control chord on other platforms', () => {
-    expect(approvalShortcutHint('send', 'Win32')).toEqual({ keys: ['Ctrl', '+', 'Enter'], aria: 'Control+Enter' })
-    expect(approvalShortcutHint('send', 'Linux x86_64')).toEqual({ keys: ['Ctrl', '+', 'Enter'], aria: 'Control+Enter' })
+  it('shows Command+Enter for allow and Option+Enter for reject on Apple platforms', () => {
+    for (const platform of ['MacIntel', 'darwin']) {
+      expect(approvalShortcutHint('allow', platform)).toEqual({ keys: ['⌘', 'Enter'], aria: 'Meta+Enter' })
+      expect(approvalShortcutHint('reject', platform)).toEqual({ keys: ['⌥', 'Enter'], aria: 'Alt+Enter' })
+    }
   })
 
   it('prefers the platform named on the document', () => {
@@ -24,10 +25,40 @@ describe('approval shortcut hints', () => {
       value: { documentElement: { dataset: { platform: 'MacIntel' } } },
     })
     try {
-      expect(approvalShortcutHint('send').keys).toEqual(['⌘', 'Enter'])
+      expect(approvalShortcutHint('allow').keys).toEqual(['⌘', 'Enter'])
+      expect(approvalShortcutHint('reject').keys).toEqual(['⌥', 'Enter'])
     } finally {
       if (previous === undefined) delete (globalThis as { document?: unknown }).document
       else Object.defineProperty(globalThis, 'document', previous)
     }
+  })
+})
+
+describe('approval shortcut matching', () => {
+  it('maps Ctrl+Enter to allow and Alt+Enter to reject outside Apple platforms', () => {
+    expect(approvalShortcutAction({ ...plain, control: true }, 'Win32')).toBe('allow')
+    expect(approvalShortcutAction({ ...plain, alt: true }, 'Win32')).toBe('reject')
+    expect(approvalShortcutAction({ ...plain, meta: true }, 'Win32')).toBeNull()
+    expect(approvalShortcutAction({ ...plain }, 'Win32')).toBeNull()
+  })
+
+  it('maps Command+Enter to allow and Option+Enter to reject on Apple platforms', () => {
+    expect(approvalShortcutAction({ ...plain, meta: true }, 'MacIntel')).toBe('allow')
+    expect(approvalShortcutAction({ ...plain, alt: true }, 'MacIntel')).toBe('reject')
+    expect(approvalShortcutAction({ ...plain, control: true }, 'MacIntel')).toBeNull()
+    expect(approvalShortcutAction({ ...plain }, 'MacIntel')).toBeNull()
+  })
+
+  it('requires an unmodified platform chord', () => {
+    for (const modifiers of [
+      { control: true, shift: true },
+      { control: true, alt: true },
+      { control: true, meta: true },
+    ]) {
+      expect(approvalShortcutAction({ ...plain, ...modifiers }, 'Win32')).toBeNull()
+    }
+    expect(approvalShortcutAction({ ...plain, alt: true, shift: true }, 'Win32')).toBeNull()
+    expect(approvalShortcutAction({ ...plain, alt: true, meta: true }, 'MacIntel')).toBeNull()
+    expect(approvalShortcutAction({ ...plain, meta: true, control: true }, 'MacIntel')).toBeNull()
   })
 })

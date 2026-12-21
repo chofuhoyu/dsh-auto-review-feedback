@@ -172,3 +172,18 @@ npm run check
 ```
 
 Result: typecheck clean; **166 tests across 17 files** pass; Host/client builds succeed; `npm run verify:client` reports the loader wrapper, factory, inject list, and priority-0 selection as valid. New coverage asserts the DSH-wide allow, reject, and send paths; the send-only guard; disabled/aborted state; modal, editable, terminal, control-target, composition, repeat, and prevented-input exclusions; observer disposal; and the `shortcuts` injection into the slot card. A live DSH Desktop click-through is still pending.
+
+## Modifier-only approval shortcuts
+
+- Date: 2026-12-21
+- Reference: the approval card's previous plain `Enter` / `Esc` bindings and `dsh-client-shortcuts` 0.2.1-rc.2 fixed keyboard input.
+
+Plain `Enter` is shared with ordinary chat and session navigation, so an unfocused page could accidentally allow a denied call. The card and the DSH-wide observer now accept only guarded chords: on Windows and Linux, `Ctrl+Enter` allows once and `Alt+Enter` rejects; on macOS, `Cmd+Enter` allows once and `Option+Enter` rejects. The reject chord follows the visible reject action: it sends the note or reviewer reason when configured, and otherwise rejects without a feedback request. Plain `Enter` and `Esc` no longer decide the approval; `Esc` still only blurs the note field, and a focused action button keeps its native `Enter` activation. Button keycaps and `aria-keyshortcuts` now advertise `Control+Enter` / `Meta+Enter` for allow and `Alt+Enter` for reject (`Ctrl`, `⌘`, `Alt`, and `⌥` keycaps on the matching platforms). The existing editable-field, terminal, modal/dialog, interactive-control, composition, repeat, prevented-input, cancellation, and unmount guards are unchanged and now tested against both chords.
+
+Automated verification:
+
+```sh
+npm run check
+```
+
+Result: typecheck clean; **170 tests across 17 files** pass; Host/client builds succeed; `npm run verify:client` reports the loader wrapper, factory, inject list, and priority-0 selection as valid. New coverage asserts the platform-specific matching and keycaps, plain `Enter` / `Esc` no-ops, allow-without-note on the confirm chord, reject-with-feedback and plain reject on the reject chord, and the global and focused-card paths. A live DSH Desktop click-through is still pending.

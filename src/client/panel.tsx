@@ -9,7 +9,7 @@ import { forwardForced, forwardVisible, initialForward } from './select.js'
 import { fetchTranslation, submitNote } from './api.js'
 import { showFeedbackToast } from './toast.js'
 import { watchDelivery } from './delivery-watch.js'
-import { approvalShortcutHint, type ApprovalShortcutHint } from './shortcuts.js'
+import { approvalShortcutAction, approvalShortcutHint, type ApprovalShortcutHint } from './shortcuts.js'
 import { globalApprovalShortcut } from './global-shortcuts.js'
 import type { PublicConfig } from '../shared/types.js'
 
@@ -219,8 +219,8 @@ export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): Re
 
   const sendsWithNote = (noteVisible && note.trim() !== '') || (canForward && forward)
 
-  const shortcutState = useRef({ editable, sendsWithNote, allow, reject })
-  shortcutState.current = { editable, sendsWithNote, allow, reject }
+  const shortcutState = useRef({ editable, allow, reject })
+  shortcutState.current = { editable, allow, reject }
   useEffect(() => props.shortcuts.observeFixedInput((input) => {
     if (input.type !== 'keydown') return
     const state = shortcutState.current
@@ -228,21 +228,28 @@ export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): Re
     if (match === null) return
     input.consume()
     if (match.action === 'allow') void state.allow()
-    else if (match.action === 'send') void state.reject(true)
-    else void state.reject(false)
+    else void state.reject(true)
   }), [props.shortcuts])
 
   const keydown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.defaultPrevented) return
     const target = event.target as HTMLElement
     const inEditable = target.closest('textarea, input, select, [contenteditable="true"], [contenteditable=""]') !== null
-    const sendChord = event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey
-    // A modified Enter only sends when the rejection would carry feedback;
-    // otherwise it must not become a hidden reject when nothing is sent.
-    if (sendChord && sendsWithNote) {
+    const action = event.key === 'Enter'
+      ? approvalShortcutAction({
+          meta: event.metaKey,
+          control: event.ctrlKey,
+          alt: event.altKey,
+          shift: event.shiftKey,
+        })
+      : null
+    if (action !== null) {
+      if (!editable) return
       event.preventDefault()
       event.stopPropagation()
-      if (!event.repeat && !composing.current && !compositionEnded.current && !event.nativeEvent.isComposing && event.keyCode !== 229) void reject(true)
+      if (event.repeat || composing.current || compositionEnded.current || event.nativeEvent.isComposing || event.keyCode === 229) return
+      if (action === 'allow') void allow()
+      else void reject(true)
       return
     }
     if (inEditable) {
@@ -253,14 +260,6 @@ export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): Re
       }
       return
     }
-    if (event.key !== 'Enter' && event.key !== 'Escape') return
-    if (event.key === 'Enter' && target.closest('button, a[href], [role="button"]') !== null) return
-    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
-    event.preventDefault()
-    event.stopPropagation()
-    if (event.repeat || composing.current || compositionEnded.current || event.nativeEvent.isComposing || event.keyCode === 229) return
-    if (event.key === 'Enter') void allow()
-    else void reject(false)
   }
 
   const rejectLabel = busy === 'reject'
@@ -269,9 +268,7 @@ export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): Re
       ? props.t('rejectWithNote')
       : props.t('reject')
   const allowHint = approvalShortcutHint('allow')
-  // Esc rejects without feedback, so it cannot stand in for a reject-and-send
-  // action. The hint follows the action the button performs right now.
-  const rejectHint = approvalShortcutHint(sendsWithNote ? 'send' : 'reject')
+  const rejectHint = approvalShortcutHint('reject')
 
   return (
     <div
