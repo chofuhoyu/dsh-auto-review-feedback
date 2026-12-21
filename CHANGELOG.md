@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.3 — 2026-12-21
 
 - Replaced the approval card's plain `Enter` / `Esc` shortcuts with platform chords: `Ctrl+Enter` allows once and `Alt+Enter` rejects on Windows and Linux, while `Cmd+Enter` allows once and `Option+Enter` rejects on macOS. Rejecting via the chord still sends the note or reviewer reason when the reject button would send feedback and otherwise rejects without forwarding. Plain `Enter` and `Esc` no longer answer an approval from the page, so ordinary chat input cannot accidentally approve a denied call.
 

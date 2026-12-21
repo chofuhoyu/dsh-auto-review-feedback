@@ -1,6 +1,6 @@
 {
   "name": "dsh-auto-review-feedback",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "Return Auto review rejection reasons (and the user's note) to the working DeepSeek Harness agent.",
   "keywords": [
     "dsh",
