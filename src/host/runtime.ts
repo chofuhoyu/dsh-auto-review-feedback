@@ -186,6 +186,7 @@ export class AutoReviewFeedbackRuntime {
     this.service = {
       protocol: 1,
       describe: (sessionId, callId) => this.describeReview(sessionId, callId),
+      annotations: (sessionId, callId, locale) => this.annotationsForReview(sessionId, callId, locale),
       submit: request => this.submitFeedback(request),
       delivery: (sessionId, callId) => this.deliveryStateFor(sessionId, callId),
       subscribe: (listener) => {
@@ -230,6 +231,18 @@ export class AutoReviewFeedbackRuntime {
   private describeReview(sessionId: string, callId: string): ReviewSnapshot | undefined {
     const pending = this.pendingReviews.get(this.pendingKey(sessionId, callId))
     return pending === undefined ? undefined : this.snapshotOf(pending)
+  }
+
+  /** Start or await annotations for a sibling-plugin renderer. */
+  private async annotationsForReview(
+    sessionId: string,
+    callId: string,
+    locale?: string,
+  ): Promise<ReviewAnnotationView | undefined> {
+    const pending = this.pendingReviews.get(this.pendingKey(sessionId, callId))
+    if (pending === undefined) return undefined
+    const target = resolveTargetLanguage(this.config, locale ?? this.clientLocale)
+    return this.annotationsFor(pending, target)
   }
 
   /** Stage feedback through the same validation used by the browser route. */
@@ -392,9 +405,6 @@ export class AutoReviewFeedbackRuntime {
     if (pending.command === undefined) pending.command = commandForCall(request.agent, callId)
     if (pending.isReview && pending.reason !== undefined && this.config.translate) {
       this.startTranslation(pending)
-    }
-    if (pending.isReview && pending.reason !== undefined && pending.command !== undefined && this.config.annotate) {
-      this.startAnnotations(pending)
     }
     this.notifyReviewUpdated(pending)
 

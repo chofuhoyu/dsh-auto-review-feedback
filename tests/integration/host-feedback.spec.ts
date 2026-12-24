@@ -263,7 +263,7 @@ describe('host feedback integration', () => {
         const check = (): void => {
           const snapshot = service?.describe(sessionId, callId)
           if (snapshot === undefined) return
-          if (snapshot.translation.status !== 'loading' && snapshot.annotations.status !== 'loading') release()
+          if (snapshot.translation.status !== 'loading') release()
         }
         off = service!.subscribe((event) => {
           seen.push(event)
@@ -283,9 +283,19 @@ describe('host feedback integration', () => {
           command: 'rm -rf build/',
         })
         expect(['loading', 'ok']).toContain(initial!.translation.status)
-        expect(['loading', 'ok']).toContain(initial!.annotations.status)
+        expect(initial!.annotations.status).toBe('skipped')
         check()
         await ready
+        const annotations = await service!.annotations(sessionId, callId, 'zh-CN')
+        expect(annotations?.status).toBe('ok')
+        if (annotations?.status === 'ok') {
+          expect(annotations.annotations[0]).toMatchObject({
+            start: 0,
+            end: 13,
+            quote: 'rm -rf build/',
+            title: '删除目录',
+          })
+        }
         const settled = service!.describe(sessionId, callId)
         expect(settled?.translation).toMatchObject({ status: 'ok', text: '删除构建目录', targetLanguage: 'zh-CN' })
         expect(settled?.annotations.status).toBe('ok')

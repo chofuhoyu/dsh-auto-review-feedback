@@ -1,5 +1,5 @@
 /** Versioned host service consumed by sibling plugins such as dsh-bark. */
-import type { DeliveryState, FeedbackSubmitRequest, FeedbackSubmitResult, ReviewCardAsset, ReviewServiceEvent, ReviewSnapshot } from '../shared/types.js';
+import type { DeliveryState, FeedbackSubmitRequest, FeedbackSubmitResult, ReviewAnnotationView, ReviewCardAsset, ReviewServiceEvent, ReviewSnapshot } from '../shared/types.js';
 /** Service name registered on the Cordis context. */
 export declare const AUTO_REVIEW_FEEDBACK_SERVICE = "autoReviewFeedback";
 /**
@@ -11,6 +11,12 @@ export interface AutoReviewFeedbackService {
     readonly protocol: 1;
     /** Current snapshot for one pending approval, or undefined when unknown. */
     describe(sessionId: string, callId: string): ReviewSnapshot | undefined;
+    /**
+     * Start or await the annotation result for a pending review. Hosts that
+     * render the card remotely call this when the reader opens the inspector,
+     * so annotation work stays lazy until it is actually needed.
+     */
+    annotations(sessionId: string, callId: string, locale?: string): Promise<ReviewAnnotationView | undefined>;
     /** Validate and stage a note/forward decision on one pending approval. */
     submit(request: FeedbackSubmitRequest): Promise<FeedbackSubmitResult>;
     /** Delivery state recorded for one rejected call. */

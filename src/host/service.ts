@@ -3,6 +3,7 @@ import type {
   DeliveryState,
   FeedbackSubmitRequest,
   FeedbackSubmitResult,
+  ReviewAnnotationView,
   ReviewCardAsset,
   ReviewServiceEvent,
   ReviewSnapshot,
@@ -20,6 +21,12 @@ export interface AutoReviewFeedbackService {
   readonly protocol: 1
   /** Current snapshot for one pending approval, or undefined when unknown. */
   describe(sessionId: string, callId: string): ReviewSnapshot | undefined
+  /**
+   * Start or await the annotation result for a pending review. Hosts that
+   * render the card remotely call this when the reader opens the inspector,
+   * so annotation work stays lazy until it is actually needed.
+   */
+  annotations(sessionId: string, callId: string, locale?: string): Promise<ReviewAnnotationView | undefined>
   /** Validate and stage a note/forward decision on one pending approval. */
   submit(request: FeedbackSubmitRequest): Promise<FeedbackSubmitResult>
   /** Delivery state recorded for one rejected call. */

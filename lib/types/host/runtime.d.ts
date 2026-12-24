@@ -43,6 +43,8 @@ export declare class AutoReviewFeedbackRuntime {
     get pendingDeliveryCount(): number;
     /** Build the current host-facing snapshot for one pending approval. */
     private describeReview;
+    /** Start or await annotations for a sibling-plugin renderer. */
+    private annotationsForReview;
     /** Stage feedback through the same validation used by the browser route. */
     private submitFeedback;
     private deliveryStateFor;
