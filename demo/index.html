@@ -144,22 +144,42 @@
     </p>
 
     <div class="principles" aria-label="设计原则">
-      <div class="principle"><b>两态展开 + 可收起摘要</b><span>50% bottom sheet ↔ 全屏检查器；远端小卡可下拉/收起为已阻塞摘要，页面仍可读可写草稿；全屏只保留“退出全屏”。</span></div>
-      <div class="principle"><b>50% 小卡</b><span>单行命令预览；未点“全屏检查”前不请求批注；远端保留摘要卡与草稿输入区。</span></div>
+      <div class="principle"><b>两态展开 + 拖下摘要</b><span>50% bottom sheet ↔ 全屏检查器；远端小卡拖顶部抓手收成已阻塞摘要，顶栏不再放“收起”按钮；全屏只保留“退出全屏”。</span></div>
+      <div class="principle"><b>50% 小卡</b><span>顶栏与卡片同色；单行命令预览；未点“全屏检查”前不请求批注；阅读时小窗可突破 50% 高度。</span></div>
       <div class="principle"><b>按需批注</b><span>点击全屏检查才调用批注模型；先显示 skeleton 与定位状态。</span></div>
-      <div class="principle"><b>内容折叠</b><span>审查意见过长时用渐隐 +“展开全部/收起”，不再只留三个点；命令高亮仍是整段一个 mark。</span></div>
-      <div class="principle"><b>分隔符开关</b><span>默认关闭；打开后 <code>;</code> / <code>&&</code> / <code>||</code> / <code>|</code> 本身成为可悬停/点按的按钮，不再使用行下 chip。</span></div>
-      <div class="principle"><b>竖屏优先</b><span>审查意见在最前；命令全宽；批注在命令下方；操作栏固定底部；bottom sheet 可下拉收起。</span></div>
+      <div class="principle"><b>审查意见卡片</b><span>审查意见是独立卡片，标题与文本不再割裂；“展开/收起”在文本末尾，只有真正溢出才渐隐；全屏默认展开，滚动发生在卡片内部。</span></div>
+      <div class="principle"><b>分隔符开关</b><span>默认关闭；打开后 <code>;</code> / <code>&&</code> / <code>||</code> / <code>|</code> 本身成为可悬停/点按的按钮；说明浮层固定在视口内，不会被裁掉。</span></div>
+      <div class="principle"><b>竖屏优先</b><span>审查意见卡片在前；命令全宽；批注在命令下方；操作栏固定底部；三个小窗方案对比高度与阅读聚焦。</span></div>
     </div>
 
-    <h2 class="section-title">移动端竖屏 <small>最常用场景 · 远程会话</small></h2>
+    <h2 class="section-title">移动端竖屏 <small>小窗方案 A / B / C 与全屏</small></h2>
     <div class="grid">
-      <a class="card" href="./07-mobile-inline.html">
-        <div class="shot portrait"><img src="./preview/07-mobile-inline.png" alt="移动端竖屏 50% bottom sheet 与已阻塞摘要"></div>
+      <a class="card" href="./07-mobile-inline.html?expanded=1">
+        <div class="shot portrait"><img src="./preview/07-mobile-expanded.png" alt="方案 A：理由卡内滚，小窗长高"></div>
         <div class="card-copy">
-          <span class="num">DEMO 07 · MOBILE</span>
-          <h2>竖屏 50% bottom sheet</h2>
-          <p>卡片停靠在手机会话底部，最大占一半高度；可下拉或点“收起”收成会话里的“已阻塞”摘要卡，输入区恢复可写草稿。命令只保留单行预览，旁边是唯一的“全屏检查”入口。</p>
+          <span class="num">DEMO 07 · 方案 A</span>
+          <h2>理由卡内滚 · 小窗长高</h2>
+          <p>命令在前，审查意见是独立卡片；“展开”在文本末尾。展开后小窗按理由内容长高（最高 84%），理由卡内部滚动；顶部只留抓手，没有“收起”按钮，拖下抓手收成摘要。</p>
+          <span class="open">打开 demo →</span>
+        </div>
+      </a>
+
+      <a class="card" href="./09-mobile-reason-first.html?expanded=1">
+        <div class="shot portrait"><img src="./preview/09-mobile-reason-first-expanded.png" alt="方案 B：审查意见优先"></div>
+        <div class="card-copy">
+          <span class="num">DEMO 09 · 方案 B</span>
+          <h2>审查意见优先</h2>
+          <p>理由卡排到命令前面，展开后小窗最高 84%；长文本在理由卡内部滚动，命令与附言仍留在下方。用于比较“先读理由”的路径。</p>
+          <span class="open">打开 demo →</span>
+        </div>
+      </a>
+
+      <a class="card" href="./10-mobile-reading-focus.html?expanded=1">
+        <div class="shot portrait"><img src="./preview/10-mobile-reading-focus-expanded.png" alt="方案 C：阅读聚焦"></div>
+        <div class="card-copy">
+          <span class="num">DEMO 10 · 方案 C</span>
+          <h2>阅读聚焦</h2>
+          <p>点开理由后进入阅读聚焦：小窗直接到 84%，命令与附言让位，理由卡填满（长文可在卡片内滚动）；操作栏仍在底部。收起理由或拖下抓手退出。</p>
           <span class="open">打开 demo →</span>
         </div>
       </a>
@@ -167,9 +187,9 @@
       <a class="card" href="./08-mobile-fullscreen.html">
         <div class="shot portrait"><img src="./preview/08-mobile-fullscreen.png" alt="移动端竖屏全屏检查器"></div>
         <div class="card-copy">
-          <span class="num">DEMO 08 · MOBILE</span>
+          <span class="num">DEMO 08 · 全屏</span>
           <h2>竖屏全屏检查器</h2>
-          <p>全屏铺满会话页面，只保留一个“退出全屏”。审查意见排在最前，接着是命令、批注和附言；命令占满宽度，“解释分隔符”默认关闭，打开后运算符本身可悬停/点按。底部操作栏固定。打开后先播放 skeleton。</p>
+          <p>审查意见卡片默认展开；命令、批注和附言依次向下；顶部只保留“退出全屏”。加载动画线放在窗口顶部，不再跑到代码区中间。</p>
           <span class="open">打开 demo →</span>
         </div>
       </a>
@@ -182,7 +202,7 @@
         <div class="card-copy">
           <span class="num">DEMO 01 · LOCAL</span>
           <h2>本地 50% 内联卡</h2>
-          <p>停留在会话底部，最大占一半高度。只显示折叠后的单行命令与审查意见，批注不提前出现；命令旁提供唯一的“全屏检查”按钮；审查意见过长时渐隐并可展开。</p>
+          <p>停留在会话底部，最大占一半高度。审查意见是独立卡片；文本放得下时不再出现假性渐隐，真正溢出才在文本末尾出现“展开/收起”。</p>
           <span class="open">打开 demo →</span>
         </div>
       </a>
@@ -192,7 +212,7 @@
         <div class="card-copy">
           <span class="num">DEMO 02 · LOCAL</span>
           <h2>全屏检查器 · 延迟批注</h2>
-          <p>点击“全屏检查”后直接进入全屏；审查意见置于最前；打开瞬间显示 skeleton 与 rail 加载状态，约 1.6 秒后批注与高亮淡入。“解释分隔符”默认关闭。</p>
+          <p>点击“全屏检查”后直接进入全屏；审查意见卡片默认展开；打开瞬间显示 skeleton 与 rail 加载状态，加载动画线在窗口顶部；约 1.6 秒后批注与高亮淡入。</p>
           <span class="open">打开 demo →</span>
         </div>
       </a>
@@ -202,7 +222,7 @@
         <div class="card-copy">
           <span class="num">DEMO 03 · LOCAL</span>
           <h2>全屏检查器 · 完成态</h2>
-          <p>完成态：审查意见在最前；填满会话页面、侧边栏保留、无毛玻璃边距；左侧命令面板（含标题栏与分隔符开关）与右侧批注列同高，批注覆盖整段命令而不是拆成单词碎片。</p>
+          <p>完成态：审查意见卡片默认展开，能放下时没有渐隐；左侧命令面板（含标题栏与分隔符开关）与批注列同高，批注覆盖整段命令。</p>
           <span class="open">打开 demo →</span>
         </div>
       </a>
@@ -212,7 +232,7 @@
         <div class="card-copy">
           <span class="num">DEMO 04 · REMOTE</span>
           <h2>远程 50% bottom sheet</h2>
-          <p>远程页面不再是正中央的阻塞弹窗。bottom sheet 停靠在会话底部，最大占一半高度；可下拉/收起为“已阻塞”摘要卡，页面恢复可读、输入区可写草稿。摘要卡可点击重新打开。</p>
+          <p>顶栏已去掉“收起”按钮，和卡片同色；拖顶部抓手收起为“已阻塞”摘要卡，页面恢复可读、输入区可写草稿。审查意见是卡片，展开控制在文本末尾。</p>
           <span class="open">打开 demo →</span>
         </div>
       </a>
@@ -222,17 +242,17 @@
         <div class="card-copy">
           <span class="num">DEMO 05 · REMOTE</span>
           <h2>远程全屏检查器</h2>
-          <p>展开后铺满会话页面，保留侧边栏。审查意见在最前；没有四周模糊的遮罩边距；只保留一个“退出全屏”；“解释分隔符”默认关闭。</p>
+          <p>展开后铺满会话页面，保留侧边栏。审查意见卡片默认展开；没有四周模糊的遮罩边距；只保留一个“退出全屏”；“解释分隔符”默认关闭。</p>
           <span class="open">打开 demo →</span>
         </div>
       </a>
 
       <a class="card" href="./06-break-hints.html">
-        <div class="shot"><img src="./preview/06-break-hints.png" alt="运算符按钮与断行语义"></div>
+        <div class="shot"><img src="./preview/06-break-hints-tooltip.png" alt="运算符按钮与悬停说明"></div>
         <div class="card-copy">
           <span class="num">DEMO 06 · SHELL</span>
           <h2>断行语义与运算符按钮</h2>
-          <p>真实发布命令与更长变体：仍按 <code>;</code>、<code>&&</code>、<code>||</code>、<code>|</code> 强制软换行。开关默认关闭；打开后运算符本身变成按钮，悬停/点按显示原因。预览图是打开开关后的状态。</p>
+          <p>真实发布命令与更长变体：仍按 <code>;</code>、<code>&&</code>、<code>||</code>、<code>|</code> 强制软换行。开关默认关闭；打开后运算符本身变成按钮，悬停/点按显示原因；说明浮层固定在视口内，不再被裁掉。预览为开关打开并悬停。</p>
           <span class="open">打开 demo →</span>
         </div>
       </a>
@@ -242,11 +262,12 @@
       <section class="note">
         <h3>这次修正的具体问题</h3>
         <ul>
-          <li>命令分隔符改为开关，默认关闭；打开后运算符本身成为可悬停/点按的按钮，行下 chip 已删除。</li>
-          <li>审查意见过长时渐隐折叠，提供明确的“展开全部/收起”，不再只显示三个点；全屏里审查意见移到最前。</li>
-          <li>远端恢复“关闭评审窗口 → 已阻塞摘要卡”的原有行为：bottom sheet 可下拉/收起，摘要卡可重新打开，输入区恢复可写草稿。</li>
-          <li>文本域与 footer 分隔线之间增加留白；所有按钮/按钮式链接的下划线删除；页面背景辉光删除。</li>
-          <li>保留：无二级浮窗、无 X、全屏只留“退出全屏”；左侧命令面板（含标题栏）至少与批注列同高；批注仍是整段一个连续高亮。</li>
+          <li>顶栏去掉“收起”按钮，保留抓手和标题条，颜色与卡片一致；拖下抓手收成“已阻塞”摘要卡，摘要卡可重新打开。</li>
+          <li>审查意见改成独立卡片，标题和文本不再割裂；“展开”放在文本末尾，只有真正溢出才渐隐；全屏默认展开，内部滚动。</li>
+          <li>阅读时小窗可以突破 50%：方案 A/B 最高 84%，方案 C 进入 84% 阅读聚焦；命令、附言和操作栏的安排各不相同。</li>
+          <li>加载动画线移到窗口顶部；本地/全屏放得下的审查意见不再出现假性渐隐或多余的“展开”。</li>
+          <li>分隔符说明改为视口内固定浮层，不再被裁掉；开关默认关闭，行下 chip 保持删除。</li>
+          <li>保留：无二级浮窗、无 X、全屏只留“退出全屏”；命令面板与批注列同高；批注仍是整段一个连续高亮；文本框与 footer 不再相碰。</li>
         </ul>
       </section>
       <section class="note">
@@ -254,18 +275,20 @@
         <ul>
           <li>取消 Host 在待审批建立时的批注预计算；改为点击“全屏检查”时按需请求。</li>
           <li>本地只渲染一个全屏检查器；全屏容器限制在会话页面容器内，去掉全视口固定定位与 <code>backdrop-filter</code>。</li>
-          <li>远程为全屏检查器增加按需批注 RPC；快照中的批注状态在打开前保持未生成；恢复摘要卡、可收起 bottom sheet 和草稿输入区。</li>
+          <li>远程为全屏检查器增加按需批注 RPC；快照中的批注状态在打开前保持未生成；恢复摘要卡、抓手拖下收起和草稿输入区。</li>
           <li>“解释分隔符”开关默认关闭；打开时把运算符渲染为可悬停/点按的按钮，本地与远程共用。</li>
-          <li>审查意见置顶并提供折叠展开；命令高亮按整段 quote 合并为单个 <code>mark</code>；移动端全屏使用单列布局。</li>
+          <li>审查意见卡片、文本末尾展开、全屏默认展开、内部滚动和小窗阅读高度；命令高亮按整段 quote 合并为单个 <code>mark</code>。</li>
+          <li>加载线固定在窗口顶部，分隔符说明使用视口内浮层；移动端全屏单列布局。</li>
         </ul>
       </section>
     </div>
 
     <p class="foot">
-      这些 demo 是交互原型：允许/拒绝、复制、原始视图只显示提示，不会提交任何审批。实现前可先在这里确认两态关系、摘要与 bottom sheet、运算符开关、审查意见折叠与竖屏布局。
-      06 的预览图是“解释分隔符”打开后的状态；demo 本身默认关闭，打开后切换开关即可。
+      这些 demo 是交互原型：允许/拒绝、复制、原始视图只显示提示，不会提交任何审批。可以先比较三个移动端小窗方案：A 命令在前、理由卡内滚；B 理由优先；C 阅读聚焦。
+      06 的预览图是“解释分隔符”打开并悬停后的状态；demo 本身默认关闭，打开后切换开关并悬停/点按运算符即可。
       加载态截图见 <a href="./preview/02-local-inspector-loading.png">02-local-inspector-loading.png</a> 与 <a href="./preview/08-mobile-fullscreen-loading.png">08-mobile-fullscreen-loading.png</a>。
-      收起后的状态见 <a href="./preview/04-remote-collapsed.png">04-remote-collapsed.png</a> 与 <a href="./preview/07-mobile-collapsed.png">07-mobile-collapsed.png</a>；demo 里点“收起”或下拉即可触发。
+      收起后的状态见 <a href="./preview/04-remote-collapsed.png">04-remote-collapsed.png</a> 与 <a href="./preview/07-mobile-collapsed.png">07-mobile-collapsed.png</a>；demo 里拖下抓手即可触发。
+      初始/展开对比见 <a href="./preview/07-mobile-inline.png">07-mobile-inline.png</a>、<a href="./preview/09-mobile-reason-first.png">09-mobile-reason-first.png</a>、<a href="./preview/10-mobile-reading-focus.png">10-mobile-reading-focus.png</a>；手机端分隔符浮层见 <a href="./preview/08-mobile-tooltip.png">08-mobile-tooltip.png</a>。
     </p>
   </div>
 </body>

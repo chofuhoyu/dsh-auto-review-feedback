@@ -66,7 +66,6 @@
                   <span>等待你的决定</span>
                   <span class="strip-sep" aria-hidden="true">|</span>
                   <span class="strip-title">Auto review 拒绝了此调用</span>
-                  <button type="button" class="sheet-close" data-sheet-close>收起 <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
                 </header>
 
                 <div class="card-body">
@@ -79,18 +78,18 @@
                     </a>
                   </div>
 
-                  <div class="field">
-                    <div class="field-head">
+                  <section class="reason-card" data-reason-card>
+                    <div class="reason-head">
                       <span class="field-label">审查意见</span>
-                      <div class="field-actions">
-                        <button type="button" class="reason-expand" data-reason-expand hidden>展开全部</button>
-                        <button type="button" class="link-btn" data-reason-toggle>查看原文</button>
-                      </div>
+                      <button type="button" class="link-btn" data-reason-toggle>查看原文</button>
                     </div>
-                    <div class="reason-wrap" data-reason-wrap>
+                    <div class="reason-body" data-reason-body>
                       <p class="reason-text" data-reason-text></p>
                     </div>
-                  </div>
+                    <div class="reason-foot">
+                      <button type="button" class="reason-expand" data-reason-expand hidden>展开</button>
+                    </div>
+                  </section>
                 </div>
 
                 <div class="card-note">

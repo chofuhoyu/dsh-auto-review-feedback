@@ -205,7 +205,7 @@
     const hint = BREAK_HINTS[token.breakOp];
     if (hint === undefined) return tokenHtml(token, token.text);
     const symbol = escapeHtml(token.text);
-    return `<span class="break-token-wrap" data-break-wrap><button type="button" class="break-token" data-hint="${symbol}" aria-expanded="false" aria-label="${escapeHtml(hint.name)}：${escapeHtml(hint.detail)}">${symbol}</button><span class="break-popover" role="tooltip"><strong>${escapeHtml(hint.name)}</strong> ${escapeHtml(hint.detail)}<small>此处按 <code>${symbol}</code> 软换行：即使整条命令能放在一行里，也按运算符分段，便于理解执行顺序。</small></span></span>`;
+    return `<button type="button" class="break-token" data-hint="${symbol}" aria-expanded="false" aria-label="${escapeHtml(hint.name)}：${escapeHtml(hint.detail)}">${symbol}</button>`;
   }
 
   function renderTokens(tokens, annotations, pinned, explain) {
@@ -321,9 +321,12 @@
 
   function paintInspector(options) {
     const { codeEl, railEl, command, annotations, loading, explain } = options;
+    hideBreakTooltip();
     if (codeEl !== undefined && codeEl !== null) {
       codeEl.dataset.loading = loading === true ? 'true' : 'false';
       codeEl.innerHTML = renderCode({ command, annotations, loading, explain });
+      const windowBody = codeEl.closest('.window-body');
+      if (windowBody !== null) windowBody.classList.toggle('is-loading', loading === true);
     }
     if (railEl !== undefined && railEl !== null) {
       railEl.innerHTML = renderRail({ command, annotations, loading });
@@ -379,30 +382,36 @@
       const source = element.dataset.commandSnippet === 'long' ? 'reviewCommandLong' : 'reviewCommand';
       element.textContent = window.DEMO_DATA[source];
     });
+    const useLongReason = document.body.dataset.reason === 'long';
+    const reasonZh = useLongReason
+      ? (window.DEMO_DATA.reviewReasonLongZh ?? window.DEMO_DATA.reviewReasonZh)
+      : window.DEMO_DATA.reviewReasonZh;
+    const reasonEn = useLongReason
+      ? (window.DEMO_DATA.reviewReasonLongEn ?? window.DEMO_DATA.reviewReasonEn)
+      : window.DEMO_DATA.reviewReasonEn;
     document.querySelectorAll('[data-reason-text]').forEach((element) => {
-      element.dataset.reasonZh = window.DEMO_DATA.reviewReasonZh;
-      element.dataset.reasonEn = window.DEMO_DATA.reviewReasonEn;
+      element.dataset.reasonZh = reasonZh;
+      element.dataset.reasonEn = reasonEn;
       element.dataset.showing = 'zh';
-      element.textContent = window.DEMO_DATA.reviewReasonZh;
+      element.textContent = reasonZh;
     });
     refreshReasonOverflow();
     window.requestAnimationFrame(refreshReasonOverflow);
   }
 
   function refreshReasonOverflow() {
-    document.querySelectorAll('[data-reason-wrap]').forEach((wrap) => {
-      const text = wrap.querySelector('.reason-text');
-      if (text === null) return;
-      const scope = wrap.closest('.field, .detail-panel') ?? wrap.parentElement;
-      const button = scope === null ? null : scope.querySelector('[data-reason-expand]');
-      if (button === null) return;
-      const expanded = text.classList.contains('is-expanded');
-      const overflowing = expanded || text.scrollHeight > text.clientHeight + 1;
+    document.querySelectorAll('[data-reason-card]').forEach((card) => {
+      const text = card.querySelector('.reason-text');
+      const button = card.querySelector('[data-reason-expand]');
+      if (text === null || button === null) return;
+      const expanded = card.classList.contains('is-expanded');
+      if (expanded) card.classList.remove('is-expanded');
+      const overflowing = text.scrollHeight > text.clientHeight + 1;
+      if (expanded) card.classList.add('is-expanded');
+      card.classList.toggle('has-overflow', overflowing);
       button.hidden = !overflowing;
-      if (overflowing) {
-        button.textContent = expanded ? '收起' : '展开全部';
-        button.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-      }
+      if (overflowing) button.textContent = expanded ? '收起' : '展开';
+      button.setAttribute('aria-expanded', expanded ? 'true' : 'false');
     });
   }
 
@@ -414,13 +423,57 @@
     });
   }
 
-  function closeBreakPopovers(except) {
-    document.querySelectorAll('.break-token-wrap.is-open').forEach((wrap) => {
-      if (wrap === except) return;
-      wrap.classList.remove('is-open');
-      const token = wrap.querySelector('.break-token');
-      if (token !== null) token.setAttribute('aria-expanded', 'false');
-    });
+  let breakTooltip = null;
+  let activeBreakToken = null;
+  let breakPinned = false;
+
+  function ensureBreakTooltip() {
+    if (breakTooltip === null) {
+      breakTooltip = document.createElement('div');
+      breakTooltip.className = 'break-tooltip';
+      breakTooltip.setAttribute('role', 'tooltip');
+      document.body.append(breakTooltip);
+    }
+    return breakTooltip;
+  }
+
+  function hideBreakTooltip() {
+    if (activeBreakToken !== null) activeBreakToken.setAttribute('aria-expanded', 'false');
+    activeBreakToken = null;
+    breakPinned = false;
+    if (breakTooltip !== null) breakTooltip.style.display = 'none';
+  }
+
+  function showBreakTooltip(token) {
+    const hint = BREAK_HINTS[token.dataset.hint];
+    if (hint === undefined) return;
+    const tooltip = ensureBreakTooltip();
+    const symbol = escapeHtml(token.dataset.hint);
+    if (activeBreakToken !== null && activeBreakToken !== token) {
+      activeBreakToken.setAttribute('aria-expanded', 'false');
+    }
+    activeBreakToken = token;
+    token.setAttribute('aria-expanded', 'true');
+    tooltip.innerHTML = `<strong>${escapeHtml(hint.name)}</strong> ${escapeHtml(hint.detail)}<small>此处按 <code>${symbol}</code> 软换行：即使整条命令能放在一行里，也按运算符分段，便于理解执行顺序。</small>`;
+    tooltip.style.display = 'block';
+    const rect = token.getBoundingClientRect();
+    const phoneScreen = token.closest('.phone-screen');
+    const boundary = phoneScreen === null
+      ? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
+      : phoneScreen.getBoundingClientRect();
+    const margin = 8;
+    const width = tooltip.offsetWidth;
+    const height = tooltip.offsetHeight;
+    const left = Math.min(
+      Math.max(rect.right - width, boundary.left + margin),
+      boundary.right - width - margin
+    );
+    let top = rect.bottom + 8;
+    if (top + height > boundary.bottom - margin) {
+      top = Math.max(rect.top - height - 8, boundary.top + margin);
+    }
+    tooltip.style.left = `${left}px`;
+    tooltip.style.top = `${top}px`;
   }
 
   let toastTimer;
@@ -439,7 +492,7 @@
   }
 
   function toggleReason(button) {
-    const scope = button.closest('.field, .detail-panel');
+    const scope = button.closest('.reason-card');
     const text = scope === null ? null : scope.querySelector('.reason-text');
     if (text === null) return;
     const showing = text.dataset.showing === 'en' ? 'en' : 'zh';
@@ -460,20 +513,23 @@
       if (collapsed !== null) collapsed.hidden = true;
       host?.classList.add('is-sheet-open');
       sheet.style.transform = '';
+      refreshReasonOverflow();
     };
     const close = () => {
       sheet.hidden = true;
       if (collapsed !== null) collapsed.hidden = false;
       host?.classList.remove('is-sheet-open');
+      sheet.classList.remove('is-reading', 'is-focus');
+      host?.classList.remove('is-reading', 'is-focus');
+      sheet.querySelectorAll('[data-reason-card].is-expanded').forEach((card) => card.classList.remove('is-expanded'));
       sheet.style.transform = '';
+      refreshReasonOverflow();
     };
     const startCollapsed = new URLSearchParams(window.location.search).get('collapsed') === '1';
     if (startCollapsed) close();
     else open();
     document.querySelectorAll('[data-sheet-open]').forEach((button) => button.addEventListener('click', open));
-    document.querySelectorAll('[data-sheet-close]').forEach((button) => button.addEventListener('click', close));
-    const handle = sheet.querySelector('[data-sheet-handle]');
-    if (handle !== null) {
+    sheet.querySelectorAll('[data-sheet-handle]').forEach((handle) => {
       let startY = null;
       let delta = 0;
       const finish = () => {
@@ -500,7 +556,26 @@
       });
       handle.addEventListener('pointerup', finish);
       handle.addEventListener('pointercancel', finish);
+    });
+  }
+
+  function applyDemoQueryState() {
+    if (new URLSearchParams(window.location.search).get('expanded') !== '1') return;
+    const card = document.querySelector('[data-reason-card]');
+    if (card === null) return;
+    card.classList.add('is-expanded');
+    const sheet = card.closest('[data-sheet]');
+    if (sheet !== null) {
+      const focusMode = sheet.dataset.sheetFocus === 'true';
+      sheet.classList.toggle('is-focus', focusMode);
+      sheet.classList.toggle('is-reading', !focusMode);
+      const host = sheet.closest('[data-sheet-host]');
+      if (host !== null) {
+        host.classList.toggle('is-focus', focusMode);
+        host.classList.toggle('is-reading', !focusMode);
+      }
     }
+    refreshReasonOverflow();
   }
 
   function bind() {
@@ -511,28 +586,32 @@
       if (!(target instanceof Element)) return;
       const breakToken = target.closest('.break-token');
       if (breakToken !== null) {
-        const wrap = breakToken.closest('.break-token-wrap');
-        const open = wrap !== null && wrap.classList.contains('is-open');
-        closeBreakPopovers(wrap);
-        if (wrap !== null) {
-          if (open) {
-            wrap.classList.remove('is-open');
-            breakToken.setAttribute('aria-expanded', 'false');
-          } else {
-            wrap.classList.add('is-open');
-            breakToken.setAttribute('aria-expanded', 'true');
-          }
+        if (activeBreakToken === breakToken && breakPinned) {
+          hideBreakTooltip();
+        } else {
+          showBreakTooltip(breakToken);
+          breakPinned = true;
         }
         event.preventDefault();
         return;
       }
-      if (target.closest('.break-token-wrap') === null) closeBreakPopovers(null);
+      if (target.closest('.break-tooltip') === null) hideBreakTooltip();
       const expandButton = target.closest('[data-reason-expand]');
       if (expandButton !== null) {
-        const scope = expandButton.closest('.field, .detail-panel');
-        const text = scope === null ? null : scope.querySelector('.reason-text');
-        if (text !== null) {
-          text.classList.toggle('is-expanded');
+        const card = expandButton.closest('[data-reason-card]');
+        if (card !== null) {
+          const expanded = card.classList.toggle('is-expanded');
+          const sheet = card.closest('[data-sheet]');
+          if (sheet !== null) {
+            const focusMode = sheet.dataset.sheetFocus === 'true';
+            sheet.classList.toggle('is-focus', focusMode && expanded);
+            sheet.classList.toggle('is-reading', !focusMode && expanded);
+            const host = sheet.closest('[data-sheet-host]');
+            if (host !== null) {
+              host.classList.toggle('is-focus', focusMode && expanded);
+              host.classList.toggle('is-reading', !focusMode && expanded);
+            }
+          }
           refreshReasonOverflow();
         }
         event.preventDefault();
@@ -560,12 +639,16 @@
     document.addEventListener('mouseover', (event) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
+      const breakToken = target.closest('.break-token');
+      if (breakToken !== null && !breakPinned) showBreakTooltip(breakToken);
       const element = target.closest('[data-ann]');
       if (element !== null) setAnnotationActive(element.getAttribute('data-ann'), true);
     });
     document.addEventListener('mouseout', (event) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
+      const breakToken = target.closest('.break-token');
+      if (breakToken !== null && !breakPinned) hideBreakTooltip();
       const element = target.closest('[data-ann]');
       if (element === null) return;
       const related = event.relatedTarget instanceof Element ? event.relatedTarget.closest('[data-ann]') : null;
@@ -573,9 +656,12 @@
       setAnnotationActive(element.getAttribute('data-ann'), false);
     });
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') closeBreakPopovers(null);
+      if (event.key === 'Escape') hideBreakTooltip();
     });
+    window.addEventListener('scroll', hideBreakTooltip, true);
+    window.addEventListener('resize', hideBreakTooltip);
     setupSheet();
+    applyDemoQueryState();
   }
 
   window.DEMO = {
@@ -588,6 +674,7 @@
     paintInspector,
     mountInspector,
     refreshReasonOverflow,
+    hideBreakTooltip,
     setupSheet,
     showToast,
   };
