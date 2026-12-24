@@ -40,11 +40,66 @@ describe('auto review feedback card geometry', () => {
     expect(strip).toContain('padding: 10px 16px;')
   })
 
-  it('bounds the reviewing body like the official approval body', () => {
+  it('caps the whole card footprint at half the measured conversation viewport', () => {
+    const root = block('.arf-root')
+    expect(root).toContain('--arf-footprint-max: min(440px, 50dvh);')
+    expect(root).toContain('max-height: var(--arf-footprint-max);')
+    expect(root).toContain('box-sizing: border-box;')
+    const card = block('.arf-card')
+    expect(card).toContain('max-height: calc(var(--arf-footprint-max) - 20px);')
+    expect(card).toContain('min-height: 0;')
     const body = block('.arf-body')
-    expect(body).toContain('max-height: var(--dsh-composer-text-max-height, 336px);')
-    expect(body).toContain('overflow-y: auto;')
+    expect(body).toContain('flex: 1 1 auto;')
+    expect(body).toContain('min-height: 0;')
+    expect(body).toContain('overflow: hidden;')
     expect(body).toContain('padding: 12px 16px 0;')
+    expect(body).not.toContain('max-height: var(--dsh-composer-text-max-height')
+    expect(block('.arf-detail')).toContain('flex: 0 1 auto;')
+  })
+
+  it('scrolls the reviewer reason independently instead of the whole body', () => {
+    const reason = block('.arf-reason')
+    expect(reason).toContain('flex: 0 1 auto;')
+    expect(reason).toContain('min-height: 0;')
+    expect(reason).not.toContain('max-height: 220px;')
+    expect(block('.arf-reason-scroll')).toContain('overflow-y: auto;')
+    const clamped = block('.arf-reason-text--clamped')
+    expect(clamped).toContain('-webkit-line-clamp: 3;')
+    expect(clamped).toContain('overflow: hidden;')
+    expect(block('.arf-reason-measure')).toContain('visibility: hidden;')
+    expect(block('.arf-reason-section')).toContain('flex: 0 1 auto;')
+  })
+
+  it('folds overflowing command text without hiding its full expanded value', () => {
+    const collapsed = block('.arf-command-code')
+    expect(collapsed).toContain('white-space: nowrap;')
+    expect(collapsed).toContain('overflow: hidden;')
+    expect(collapsed).toContain('text-overflow: ellipsis;')
+    const expanded = block('.arf-command--expanded')
+    expect(expanded).toContain('flex: 1 1 100px;')
+    expect(expanded).toContain('max-height: 100px;')
+    expect(block('.arf-command-full')).toContain('overflow-y: auto;')
+    const fullCode = block('.arf-command-code--expanded')
+    expect(fullCode).toContain('white-space: pre-wrap;')
+    expect(fullCode).toContain('overflow-wrap: anywhere;')
+  })
+
+  it('keeps the note pinned to three rows and only the detail area shrinkable', () => {
+    expect(block('.arf-note')).toContain('flex: none;')
+    expect(block('.arf-note-head')).toContain('display: flex;')
+    expect(block('.arf-note-head')).toContain('align-items: baseline;')
+    const textarea = block('.arf-textarea')
+    expect(textarea).toContain('resize: none;')
+    expect(textarea).toContain('min-height: 72px;')
+  })
+
+  it('keeps the translation notice and character counter out of the vertical content budget', () => {
+    expect(STYLES).not.toContain('.arf-privacy {')
+    expect(STYLES).not.toContain('.arf-row {')
+    expect(block('.arf-info')).toContain('cursor: help;')
+    expect(block('.arf-reason-label')).toContain('display: inline-flex;')
+    expect(block('.arf-counter')).toContain('white-space: nowrap;')
+    expect(block('.arf-detail:has(.arf-command--expanded) .arf-reason-section')).toContain('min-height: 72px;')
   })
 
   it('puts the forward choice and actions in the official action row', () => {

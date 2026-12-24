@@ -15,6 +15,8 @@ export declare const zh: {
     readonly original: "原文";
     readonly showOriginal: "查看原文";
     readonly hideOriginal: "收起原文";
+    readonly expandReviewer: "展开评审意见";
+    readonly collapseReviewer: "收起评审意见";
     readonly translating: "翻译中…";
     readonly translationFailed: "翻译失败，已保留原文";
     readonly translationPrivacy: "审查意见会发送给当前模型提供方进行翻译。";
@@ -35,6 +37,8 @@ export declare const zh: {
     readonly cancelled: "审批已取消";
     readonly closed: "已处理";
     readonly command: "命令";
+    readonly expandCommand: "展开命令";
+    readonly collapseCommand: "收起命令";
     readonly feedbackSent: "已拒绝，说明已转交";
     readonly deliveryFailed: "拒绝成功，但说明转交失败；请查看 Host 日志";
     readonly 'error.network': "网络错误";

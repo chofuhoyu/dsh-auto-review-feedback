@@ -1,5 +1,5 @@
 /** Browser approval card: reviewer reason, optional note, and explicit decisions. */
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { ChatNode, ChatSnapshot, UseChat } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { Shortcuts } from '@deepseek-ai/dsh-client-shortcuts/client'
@@ -11,7 +11,11 @@ import { showFeedbackToast } from './toast.js'
 import { watchDelivery } from './delivery-watch.js'
 import { approvalShortcutAction, approvalShortcutHint, type ApprovalShortcutHint } from './shortcuts.js'
 import { globalApprovalShortcut } from './global-shortcuts.js'
+import { exceedsLineLimit, halfViewportHeight, resolveLineHeight, REVIEW_LINE_LIMIT } from './layout.js'
 import type { PublicConfig } from '../shared/types.js'
+
+/** Use layout timing in the browser without warning during SSR tests. */
+const useClientLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
 /** Injection seat supplied by the chain registration. */
 export interface AutoReviewFeedbackInjected {
@@ -79,9 +83,13 @@ export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): Re
   const [error, setError] = useState<SubmitError | null>(null)
   const [translation, setTranslation] = useState<TranslationState>({ status: 'idle' })
   const [showOriginalText, setShowOriginalText] = useState(false)
+  const [reviewExpanded, setReviewExpanded] = useState(false)
+  const [reviewOverflow, setReviewOverflow] = useState(false)
   const [aborted, setAborted] = useState(approval.signal?.aborted === true)
   const [settled, setSettled] = useState(!approval.answerable)
   const root = useRef<HTMLDivElement | null>(null)
+  const reasonMeter = useRef<HTMLDivElement | null>(null)
+  const reasonId = useId()
   const composing = useRef(false)
   const compositionEnded = useRef(false)
 
@@ -90,6 +98,32 @@ export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): Re
   const noteVisible = props.config.noteEnabled
   const noteTooLong = note.length > props.config.noteMaxChars
   const editable = busy === null && !aborted && !settled && approval.answerable
+
+  useClientLayoutEffect(() => {
+    const element = root.current
+    if (element === null) return
+    const scrollport = element.closest<HTMLElement>('[data-conversation-scroll]')
+    if (scrollport === null) return
+    const update = (): void => {
+      const height = scrollport.clientHeight > 0
+        ? scrollport.clientHeight
+        : scrollport.getBoundingClientRect().height
+      const footprint = halfViewportHeight(height)
+      if (footprint > 0) element.style.setProperty('--arf-footprint-max', `${footprint}px`)
+    }
+    update()
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', update)
+      return () => { window.removeEventListener('resize', update) }
+    }
+    const observer = new ResizeObserver(update)
+    observer.observe(scrollport)
+    window.addEventListener('resize', update)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', update)
+    }
+  }, [])
 
   useEffect(() => {
     const signal = approval.signal
@@ -151,6 +185,35 @@ export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): Re
     : original !== undefined && original !== ''
       ? showingOriginal ? original : translated ?? original
       : props.t('reviewerMissing')
+
+  // A different reason (translation arriving, original toggled, or a new
+  // approval) starts from the folded view so its measured line count governs
+  // whether the disclosure button exists at all.
+  useClientLayoutEffect(() => {
+    setReviewExpanded(false)
+  }, [displayedReason, approval.key])
+
+  useClientLayoutEffect(() => {
+    const meter = reasonMeter.current
+    if (meter === null) return
+    const measure = (): void => {
+      const computed = window.getComputedStyle(meter)
+      const lineHeight = resolveLineHeight(computed.lineHeight, computed.fontSize)
+      const rectHeight = meter.getBoundingClientRect().height
+      const renderedHeight = rectHeight > 0 ? rectHeight : meter.offsetHeight
+      const overflowing = exceedsLineLimit(renderedHeight, lineHeight, REVIEW_LINE_LIMIT)
+      setReviewOverflow(overflowing)
+      if (!overflowing) setReviewExpanded(false)
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure)
+      return () => { window.removeEventListener('resize', measure) }
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(meter)
+    return () => { observer.disconnect() }
+  }, [displayedReason, approval.key])
 
   const allow = async (): Promise<void> => {
     if (!editable) return
@@ -269,6 +332,9 @@ export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): Re
       : props.t('reject')
   const allowHint = approvalShortcutHint('allow')
   const rejectHint = approvalShortcutHint('reject')
+  const privacyNotice = review !== null && translation.status === 'ok' && props.config.translate
+    ? props.t('translationPrivacy')
+    : undefined
 
   return (
     <div
@@ -295,33 +361,88 @@ export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): Re
               : null}
           </div>
 
-          {review !== null && typeof props.useChat === 'function'
-            ? <CommandDetail callId={approval.callId ?? ''} useChat={props.useChat} label={props.t('command')} />
-            : null}
-
-          <div className="arf-section">
-            <div className="arf-section-head">
-              <span className="arf-label">{review === null ? props.t('approvalReason') : props.t('reviewerReason')}</span>
-              {review !== null && translated !== undefined && props.config.showOriginal
-                ? (
-                  <button type="button" className="arf-toggle" onClick={() => { setShowOriginalText((value) => !value) }}>
-                    {showOriginalText ? props.t('hideOriginal') : props.t('showOriginal')}
-                  </button>
-                )
-                : null}
-            </div>
-            <div className="arf-reason" data-auto-review-feedback-reason="">{displayedReason}</div>
-            {review !== null && translation.status === 'loading' ? <div className="arf-status">{props.t('translating')}</div> : null}
-            {review !== null && translation.status === 'failed' ? <div className="arf-status">{props.t('translationFailed')}</div> : null}
-            {review !== null && translation.status === 'ok' && props.config.translate
-              ? <div className="arf-privacy">{props.t('translationPrivacy')}</div>
+          <div className="arf-detail">
+            {review !== null && typeof props.useChat === 'function'
+              ? (
+                <CommandDetail
+                  callId={approval.callId ?? ''}
+                  useChat={props.useChat}
+                  label={props.t('command')}
+                  expandLabel={props.t('expandCommand')}
+                  collapseLabel={props.t('collapseCommand')}
+                />
+              )
               : null}
+
+            <div className="arf-section arf-reason-section">
+              <div className="arf-section-head">
+                <span className="arf-label arf-reason-label">
+                  {review === null ? props.t('approvalReason') : props.t('reviewerReason')}
+                  {privacyNotice !== undefined
+                    ? (
+                      <span
+                        className="arf-info"
+                        role="img"
+                        tabIndex={0}
+                        aria-label={privacyNotice}
+                        title={privacyNotice}
+                      >
+                        i
+                      </span>
+                    )
+                    : null}
+                </span>
+                <div className="arf-section-actions">
+                  {review !== null && translation.status === 'loading'
+                    ? <span className="arf-status">{props.t('translating')}</span>
+                    : null}
+                  {review !== null && translation.status === 'failed'
+                    ? <span className="arf-status">{props.t('translationFailed')}</span>
+                    : null}
+                  {review !== null && translated !== undefined && props.config.showOriginal
+                    ? (
+                      <button type="button" className="arf-toggle" onClick={() => { setShowOriginalText((value) => !value) }}>
+                        {showOriginalText ? props.t('hideOriginal') : props.t('showOriginal')}
+                      </button>
+                    )
+                    : null}
+                  {reviewOverflow
+                    ? (
+                      <button
+                        type="button"
+                        className="arf-toggle"
+                        aria-expanded={reviewExpanded}
+                        aria-controls={reasonId}
+                        onClick={() => { setReviewExpanded((value) => !value) }}
+                      >
+                        {reviewExpanded ? props.t('collapseReviewer') : props.t('expandReviewer')}
+                      </button>
+                    )
+                    : null}
+                </div>
+              </div>
+              <div className="arf-reason">
+                <div className="arf-reason-scroll" tabIndex={reviewExpanded ? 0 : undefined}>
+                  <div
+                    id={reasonId}
+                    className={`arf-reason-text${reviewOverflow && !reviewExpanded ? ' arf-reason-text--clamped' : ''}`}
+                    data-auto-review-feedback-reason=""
+                  >
+                    {displayedReason}
+                  </div>
+                </div>
+                <div ref={reasonMeter} className="arf-reason-measure" aria-hidden="true">{displayedReason}</div>
+              </div>
+            </div>
           </div>
 
           {noteVisible
             ? (
               <div className="arf-note">
-                <label className="arf-label" htmlFor={noteId(approval.key)}>{props.t('noteLabel')}</label>
+                <div className="arf-note-head">
+                  <label className="arf-label" htmlFor={noteId(approval.key)}>{props.t('noteLabel')}</label>
+                  <span className="arf-counter" data-over={noteTooLong}>{props.t('noteCounter', { count: String(note.length), max: String(props.config.noteMaxChars) })}</span>
+                </div>
                 <textarea
                   id={noteId(approval.key)}
                   className="arf-textarea"
@@ -331,9 +452,6 @@ export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): Re
                   rows={3}
                   onChange={(event) => { setNote(event.target.value) }}
                 />
-                <div className="arf-row">
-                  <span className="arf-counter" data-over={noteTooLong}>{props.t('noteCounter', { count: String(note.length), max: String(props.config.noteMaxChars) })}</span>
-                </div>
                 {noteTooLong
                   ? <div className="arf-error" role="alert">{props.t('noteTooLong', { max: String(props.config.noteMaxChars) })}</div>
                   : null}
@@ -420,11 +538,17 @@ function ShortcutHint({ hint }: { readonly hint: ApprovalShortcutHint }): ReactN
 }
 
 /** Render the correlated command without taking over the official detail slot. */
-function CommandDetail({ callId, useChat, label }: {
+function CommandDetail({ callId, useChat, label, expandLabel, collapseLabel }: {
   readonly callId: string
   readonly useChat: UseChat
   readonly label: string
+  readonly expandLabel: string
+  readonly collapseLabel: string
 }): ReactNode {
+  const [expanded, setExpanded] = useState(false)
+  const [overflow, setOverflow] = useState(false)
+  const code = useRef<HTMLPreElement | null>(null)
+  const commandId = useId()
   const command = useChat((snapshot: ChatSnapshot) => {
     for (const node of snapshot.nodes.values()) {
       if (node.kind !== 'tool-call') continue
@@ -439,11 +563,74 @@ function CommandDetail({ callId, useChat, label }: {
     }
     return undefined
   })
+
+  useClientLayoutEffect(() => {
+    setExpanded(false)
+  }, [command, callId])
+
+  const multiline = command !== undefined && (/[\r\n]/.test(command))
+  useClientLayoutEffect(() => {
+    if (command === undefined || command === '' || expanded) return
+    const element = code.current
+    if (element === null) return
+    const measure = (): void => {
+      setOverflow(multiline || element.scrollWidth > element.clientWidth + 1)
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure)
+      return () => { window.removeEventListener('resize', measure) }
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => { observer.disconnect() }
+  }, [command, expanded, multiline])
+
   if (command === undefined || command === '') return null
+  const toggle = multiline || overflow
   return (
-    <div className="arf-section arf-command">
-      <div className="arf-label">{label}</div>
-      <pre>{command}</pre>
+    <div className={`arf-section arf-command${expanded ? ' arf-command--expanded' : ''}`}>
+      {expanded
+        ? (
+          <>
+            <div className="arf-command-row">
+              <span className="arf-label arf-command-heading">{label}</span>
+              <button
+                type="button"
+                className="arf-toggle arf-command-toggle"
+                aria-expanded="true"
+                aria-controls={commandId}
+                onClick={() => { setExpanded(false) }}
+              >
+                {collapseLabel}
+              </button>
+            </div>
+            <div className="arf-command-full">
+              <pre id={commandId} ref={code} className="arf-command-code arf-command-code--expanded">{command}</pre>
+            </div>
+          </>
+        )
+        : (
+          <div className="arf-command-row">
+            <div className="arf-command-frame">
+              <span className="arf-command-label">{label}</span>
+              <pre id={commandId} ref={code} className="arf-command-code">{command}</pre>
+            </div>
+            {toggle
+              ? (
+                <button
+                  type="button"
+                  className="arf-toggle arf-command-toggle"
+                  aria-expanded="false"
+                  aria-controls={commandId}
+                  onClick={() => { setExpanded(true) }}
+                >
+                  {expandLabel}
+                </button>
+              )
+              : null}
+          </div>
+        )}
     </div>
   )
 }

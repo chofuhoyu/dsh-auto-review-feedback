@@ -187,3 +187,33 @@ npm run check
 ```
 
 Result: typecheck clean; **170 tests across 17 files** pass; Host/client builds succeed; `npm run verify:client` reports the loader wrapper, factory, inject list, and priority-0 selection as valid. New coverage asserts the platform-specific matching and keycaps, plain `Enter` / `Esc` no-ops, allow-without-note on the confirm chord, reject-with-feedback and plain reject on the reject chord, and the global and focused-card paths. A live DSH Desktop click-through is still pending.
+
+## Three-line disclosure and half-viewport height budget
+
+- Date: 2026-12-24
+- Reference: installed DSH Desktop `0.3.0-rc.4` conversation seat and scrollport geometry; no CUA was used.
+
+The fixed `336px` body and `220px` reviewer-reason limits were replaced with a measured budget: the whole `.arf-root` footprint (warning strip, metadata, command, reason, three-row note, actions, and spacing) is capped at `floor(conversationScrollportHeight / 2)`. A `ResizeObserver` on `[data-conversation-scroll]` and a window-resize listener update the CSS variable; the CSS fallback stays at the conservative old `440px` ceiling until measurement. Inside the card, the note and approval actions no longer shrink. The command and reviewer regions share only the remaining detail height; the command expands in its own bounded scrollport and the reviewer reason scrolls in its own box. The note textarea keeps `rows=3` and no longer allows manual vertical resizing.
+
+Disclosure is based on geometry, not character counts:
+
+- The reviewer reason has a hidden meter with the same width and typography. `exceedsLineLimit` uses the measured height and computed line height; three rendered lines stay fully visible with no button, while a fourth line shows **Show full review** with `aria-expanded` and `aria-controls`, then **Collapse review** when open. Expanding removes the clamp and retains the full text. Translation arrival or showing the original resets to the folded, measured state.
+- A command with no line breaks is measured with `scrollWidth > clientWidth + 1`; it stays in full when it fits. A multiline or overflowing command gets a one-line preview with **Show full command**, and expansion renders the complete text with `white-space: pre-wrap` and `overflow-wrap: anywhere` inside a scroll container capped at `100px`.
+- The note counter now shares the label row, translation status text lives in the section heading row, and the privacy sentence moved to the accessible tooltip icon beside the reviewer label. This keeps the default translated three-line case inside a `450px` footprint without reducing the title, metadata, warning strip, note rows, or action hierarchy.
+
+Automated verification:
+
+```sh
+npm run check
+```
+
+Result: typecheck clean; **184 tests across 18 files** pass; Host/client builds succeed; `npm run verify:client` passes. The new unit suites cover the half-height rounding, exact three-line boundary, line-height fallback, command fit/overflow/multiline disclosure, full-text preservation, ARIA attributes, note rows, and both `ResizeObserver` and window-resize update paths.
+
+Static browser verification used headless Chrome against a temporary harness with the real component and stylesheet (no CUA, harness removed after measurement), with a `900px` scrollport (`450px` limit):
+
+- a translated three-line reason rendered at `443.80px` total footprint with a `60px` content box and `60px` scroll height, so all three lines were visible; the note textarea and primary action stayed inside the card, and the privacy icon exposed the full notice;
+- a one-line command that fit produced no command button; a 420-character single-line command and a multiline command both exposed **Show full command** while the collapsed card stayed at `403.52px` or less;
+- a 20-line reason collapsed to three lines (`60px` visible), expanded to the full text (`403px` scroll height) while the card stayed at `450px`, with the note and actions visible;
+- expanding an 18-line command kept the total footprint at `450px` and the note and actions visible, with the reviewer reason still present in its own scrolling box; at `1000px` the expanded layout showed more of the reason, and at `1080px` it showed all three lines without scrolling.
+
+A live DSH Desktop click-through with the rebuilt client is still pending.
