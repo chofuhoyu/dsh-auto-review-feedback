@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.2 — 2026-12-25
+
+- Reworked the inline review card into a compact card with the command preview, reviewer reason, note, and decisions; the full-screen inspector now opens inside the conversation area instead of as a floating window over the whole session. The full-screen reason comes first and starts expanded, and mobile compact cards put the reason before the command.
+- Reviewer reasons expand at the end of the text, fade only when they actually overflow, and scroll inside the reason card. The full-screen inspector's annotation rail keeps its own scroll region and height.
+- Command annotations are now lazy: approval creation no longer starts the annotation call, the browser requests it when the full-screen inspector opens, and the `autoReviewFeedback` service exposes `annotations()` for remote renderers. The old scan beam is replaced by a loading line at the top of the full-screen body.
+- Added the separator explanation switch. When enabled, shell connectors become buttons with viewport-clamped tooltips; toggling the switch redraws only the command area, leaving the annotation rail mounted and its request count unchanged.
+- Added integration and client coverage for lazy annotations, on-demand host lookup, the compact/full-screen split, and rail stability while switching separator explanations.
+
 ## 0.6.1 — 2026-12-25
 
 - Added the versioned `autoReviewFeedback` Host service (`protocol: 1`) for sibling plugins: `describe`, `submit`, `delivery`, `subscribe`, and `cardAsset`. Snapshots expose the original and parsed reviewer reason, `displayReason`, the pending shell command, translation and annotation results, and the full public configuration, including `loading` states while translation or annotations are in flight.
