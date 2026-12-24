@@ -21,6 +21,7 @@ export declare class AutoReviewFeedbackRuntime {
     private readonly ctx;
     private readonly config;
     private readonly translator;
+    private readonly annotator;
     private readonly delivered;
     private readonly pendingReviews;
     private readonly pendingDeliveries;
@@ -73,10 +74,14 @@ export declare class AutoReviewFeedbackRuntime {
     private deliver;
     private startTranslation;
     private translationView;
+    private startAnnotations;
+    private annotationView;
+    private annotationsFor;
     private translationFor;
     private configResponse;
     private noteResponse;
     private translationResponse;
+    private annotationsResponse;
     private installHttp;
     private guard;
     private deliveryResponse;

@@ -1,3 +1,4 @@
+import type { ReviewAnnotation } from './types.js';
 /**
  * Feedback text templates.
  *
@@ -13,6 +14,7 @@ export interface FeedbackTemplateInput {
     readonly translation?: string | undefined;
     readonly targetLanguage?: string | undefined;
     readonly maxForwardChars: number;
+    readonly annotations?: readonly ReviewAnnotation[] | undefined;
 }
 /** Result of applying the explicit reviewer-reason truncation. */
 export interface TruncatedReason {

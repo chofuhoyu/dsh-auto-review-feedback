@@ -20,6 +20,10 @@ export interface AutoReviewFeedbackConfig {
   translationProvider: TranslationProvider
   translationModel?: string
   translationTimeoutMs: number
+  annotate: boolean
+  annotationModel?: string
+  annotationTimeoutMs: number
+  maxAnnotations: number
   delivery: DeliveryMode
   forwardOnDirectDeny: boolean
 }
@@ -46,6 +50,10 @@ const CONFIG_KEYS = [
   'translationProvider',
   'translationModel',
   'translationTimeoutMs',
+  'annotate',
+  'annotationModel',
+  'annotationTimeoutMs',
+  'maxAnnotations',
   'delivery',
   'forwardOnDirectDeny',
 ] as const
@@ -69,6 +77,10 @@ export const Config: z<Partial<AutoReviewFeedbackConfig>, AutoReviewFeedbackConf
   translationProvider: z.union(['llm', 'translator', 'off'] as const).default('llm'),
   translationModel: z.string().required(false),
   translationTimeoutMs: z.number().default(10000),
+  annotate: z.boolean().default(true),
+  annotationModel: z.string().required(false),
+  annotationTimeoutMs: z.number().default(15000),
+  maxAnnotations: z.number().default(8),
   delivery: z.union(['tool-result', 'auto', 'inject', 'followup'] as const).default('tool-result'),
   forwardOnDirectDeny: z.boolean().default(false),
 })
@@ -111,9 +123,14 @@ export function resolveConfig(raw: unknown): ResolvedConfig {
   integerInRange('noteMaxChars', parsed.noteMaxChars, 1, 100_000)
   integerInRange('maxForwardChars', parsed.maxForwardChars, 1, 1_000_000)
   integerInRange('translationTimeoutMs', parsed.translationTimeoutMs, 100, 120_000)
+  integerInRange('annotationTimeoutMs', parsed.annotationTimeoutMs, 100, 120_000)
+  integerInRange('maxAnnotations', parsed.maxAnnotations, 1, 24)
   if (parsed.targetLanguage !== 'ui') assertBcp47('targetLanguage', parsed.targetLanguage)
   if (parsed.translationModel !== undefined && parsed.translationModel.trim() === '') {
     throw new TypeError('auto-review-feedback: translationModel must be a non-empty model id when set')
+  }
+  if (parsed.annotationModel !== undefined && parsed.annotationModel.trim() === '') {
+    throw new TypeError('auto-review-feedback: annotationModel must be a non-empty model id when set')
   }
   let pattern: RegExp
   try {
@@ -186,6 +203,9 @@ export function publicConfig(config: AutoReviewFeedbackConfig, resolvedTargetLan
     translateForForward: config.translateForForward,
     translationProvider: config.translationProvider,
     translationTimeoutMs: config.translationTimeoutMs,
+    annotate: config.annotate,
+    annotationTimeoutMs: config.annotationTimeoutMs,
+    maxAnnotations: config.maxAnnotations,
     reviewerReasonPattern: config.reviewerReasonPattern,
   }
 }

@@ -1,3 +1,5 @@
+import type { ReviewAnnotation } from './types.js'
+
 /**
  * Feedback text templates.
  *
@@ -14,6 +16,7 @@ export interface FeedbackTemplateInput {
   readonly translation?: string | undefined
   readonly targetLanguage?: string | undefined
   readonly maxForwardChars: number
+  readonly annotations?: readonly ReviewAnnotation[] | undefined
 }
 
 /** Result of applying the explicit reviewer-reason truncation. */
@@ -80,6 +83,19 @@ function feedbackSections(input: FeedbackTemplateInput): string[] {
       && input.targetLanguage !== '') {
       sections.push(`Reviewer reason (translated to ${input.targetLanguage}):\n${input.translation}`)
     }
+  }
+  if (input.annotations !== undefined && input.annotations.length > 0) {
+    const payload = {
+      version: 1,
+      annotations: input.annotations.map(annotation => ({
+        start: annotation.start,
+        end: annotation.end,
+        quote: annotation.quote,
+        title: annotation.title,
+        note: annotation.note,
+      })),
+    }
+    sections.push(`Review annotations (structured JSON):\n${JSON.stringify(payload, null, 2)}`)
   }
   return sections
 }

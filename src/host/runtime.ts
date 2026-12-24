@@ -5,9 +5,10 @@ import type { Session, SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
 import type { PostToolDecision, ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 import type { ApprovalOutcome, ApprovalRequestEvent } from '@deepseek-ai/dsh-user-approval/types'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
-import type { DeliveryMode, PublicConfig, TranslationView } from '../shared/types.js'
+import type { AnnotationView, DeliveryMode, PublicConfig, TranslationView } from '../shared/types.js'
 import { buildFeedbackMessage, buildToolResultFeedback, truncateReviewerReason } from '../shared/template.js'
 import { parseReviewAsk } from '../shared/parse.js'
+import { AnnotationService, type AnnotationResult, type AnnotationRuntime } from './annotate.js'
 import type { ResolvedConfig } from './config.js'
 import { normalizeLocale, publicConfig, resolveTargetLanguage } from './config.js'
 import { DeliveredSet, deliveryKey } from './dedup.js'
@@ -22,13 +23,17 @@ interface PendingReview {
   readonly agent: Agent
   toolName: string
   reason: string | undefined
+  command: string | undefined
   isReview: boolean
   targetLanguage: string
+  annotationTargetLanguage: string
   note: string | undefined
   forward: boolean | undefined
   noteSubmitted: boolean
   translation: TranslationResult | undefined
   translationPromise: Promise<TranslationResult> | undefined
+  annotations: AnnotationResult | undefined
+  annotationsPromise: Promise<AnnotationResult> | undefined
   readonly at: number
 }
 
@@ -102,9 +107,27 @@ function isRejectionResult(result: Readonly<ToolExecutionResult>, toolName: stri
     && result.error?.message.startsWith(`the user rejected tool "${toolName}"`) === true
 }
 
+/** Find the original shell command for one pending tool call in the session log. */
+function commandForCall(agent: Agent, callId: string): string | undefined {
+  const events = agent.session.snapshotEvents()
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index]
+    if (event?.type !== 'tool/call' || String(event.data.callId) !== callId) continue
+    try {
+      const args: unknown = JSON.parse(event.data.arguments)
+      if (isRecord(args) && typeof args['command'] === 'string') return args['command']
+    } catch {
+      return undefined
+    }
+    return undefined
+  }
+  return undefined
+}
+
 /** Host-only feedback runtime. */
 export class AutoReviewFeedbackRuntime {
   private readonly translator: TranslationService
+  private readonly annotator: AnnotationService
   private readonly delivered = new DeliveredSet()
   private readonly pendingReviews = new Map<string, PendingReview>()
   private readonly pendingDeliveries = new Map<string, PendingDelivery>()
@@ -126,6 +149,11 @@ export class AutoReviewFeedbackRuntime {
       logger: ctx.logger,
     }
     this.translator = new TranslationService(translationRuntime, config)
+    const annotationRuntime: AnnotationRuntime = {
+      ...llm === undefined ? {} : { llm },
+      logger: ctx.logger,
+    }
+    this.annotator = new AnnotationService(annotationRuntime, config)
   }
 
   /** Install listeners, routes, and disposal. */
@@ -162,6 +190,7 @@ export class AutoReviewFeedbackRuntime {
     if (this.disposed) return
     this.disposed = true
     this.translator.clear()
+    this.annotator.clear()
     this.pendingReviews.clear()
     this.pendingDeliveries.clear()
     this.pendingEnrichments.clear()
@@ -219,13 +248,17 @@ export class AutoReviewFeedbackRuntime {
         agent: request.agent,
         toolName: request.toolName,
         reason: parsed?.reason,
+        command: undefined,
         isReview,
         targetLanguage: resolveTargetLanguage(this.config, this.clientLocale),
+        annotationTargetLanguage: resolveTargetLanguage(this.config, this.clientLocale),
         note: undefined,
         forward: undefined,
         noteSubmitted: false,
         translation: undefined,
         translationPromise: undefined,
+        annotations: undefined,
+        annotationsPromise: undefined,
         at: Date.now(),
       }
       this.pendingReviews.set(key, pending)
@@ -234,8 +267,12 @@ export class AutoReviewFeedbackRuntime {
       pending.reason = parsed?.reason ?? pending.reason
       pending.isReview ||= isReview
     }
+    if (pending.command === undefined) pending.command = commandForCall(request.agent, callId)
     if (pending.isReview && pending.reason !== undefined && this.config.translate) {
       this.startTranslation(pending)
+    }
+    if (pending.isReview && pending.reason !== undefined && pending.command !== undefined && this.config.annotate) {
+      this.startAnnotations(pending)
     }
 
     let outcome: ApprovalOutcome
@@ -261,11 +298,18 @@ export class AutoReviewFeedbackRuntime {
       && settled.translation?.status === 'ok'
       ? settled.translation.text
       : undefined
+    const annotations = shouldForward
+      && settled.isReview
+      && settled.annotations?.status === 'ok'
+      && settled.annotations.annotations.length > 0
+      ? settled.annotations.annotations
+      : undefined
     const input = {
       toolName: settled.toolName,
       ...note === '' ? {} : { note },
       ...reviewerReason === undefined ? {} : { reviewerReason },
       ...translation === undefined ? {} : { translation },
+      ...annotations === undefined ? {} : { annotations },
       targetLanguage: settled.targetLanguage,
       maxForwardChars: this.config.maxForwardChars,
     }
@@ -580,6 +624,63 @@ export class AutoReviewFeedbackRuntime {
     }
   }
 
+  private startAnnotations(pending: PendingReview): void {
+    if (
+      pending.reason === undefined
+      || pending.command === undefined
+      || pending.annotationsPromise !== undefined
+      || !this.config.annotate
+    ) return
+    const route = translationRouteOf(pending.agent)
+    const target = pending.annotationTargetLanguage
+    const promise = this.annotator.annotate({
+      command: pending.command,
+      reason: pending.reason,
+      targetLanguage: target,
+      route,
+      sessionId: pending.sessionId,
+    }).then((result) => {
+      pending.annotations = result
+      return result
+    }).catch((): AnnotationResult => {
+      const failed: AnnotationResult = { status: 'failed', reason: 'provider' }
+      pending.annotations = failed
+      return failed
+    })
+    pending.annotationsPromise = promise
+    void promise
+  }
+
+  private annotationView(result: AnnotationResult, targetLanguage: string): AnnotationView {
+    switch (result.status) {
+      case 'ok': return { status: 'ok', annotations: result.annotations, targetLanguage }
+      case 'skipped': return { status: 'skipped', targetLanguage }
+      case 'failed': return { status: 'failed', targetLanguage }
+    }
+  }
+
+  private async annotationsFor(pending: PendingReview, targetLanguage: string): Promise<AnnotationView> {
+    if (
+      !pending.isReview
+      || !this.config.annotate
+      || pending.command === undefined
+      || pending.reason === undefined
+    ) {
+      return { status: 'skipped', targetLanguage }
+    }
+    if (pending.annotationTargetLanguage !== targetLanguage) {
+      pending.annotationTargetLanguage = targetLanguage
+      pending.annotations = undefined
+      pending.annotationsPromise = undefined
+    }
+    if (pending.annotations !== undefined) return this.annotationView(pending.annotations, targetLanguage)
+    this.startAnnotations(pending)
+    if (pending.annotationsPromise === undefined) {
+      return { status: 'failed', targetLanguage }
+    }
+    return this.annotationView(await pending.annotationsPromise, targetLanguage)
+  }
+
   private async translationFor(pending: PendingReview, targetLanguage: string): Promise<TranslationView> {
     if (!pending.isReview || pending.reason === undefined) {
       return { status: 'skipped', targetLanguage }
@@ -653,6 +754,21 @@ export class AutoReviewFeedbackRuntime {
     return jsonResponse(200, await this.translationFor(pending, target))
   }
 
+  private async annotationsResponse(request: Request): Promise<Response> {
+    if (request.method !== 'GET') return errorResponse(405, 'method-not-allowed', 'method must be GET')
+    const url = new URL(request.url)
+    const sessionId = url.searchParams.get('sessionId')
+    const callId = url.searchParams.get('callId')
+    if (sessionId === null || sessionId === '' || callId === null || callId === '') {
+      return errorResponse(400, 'bad-request', 'sessionId and callId are required')
+    }
+    this.rememberLocale(url.searchParams.get('locale'))
+    const pending = this.pendingReviews.get(this.pendingKey(sessionId, callId))
+    if (pending === undefined) return errorResponse(404, 'approval-not-pending', 'no pending approval matches this call')
+    const target = resolveTargetLanguage(this.config, url.searchParams.get('locale') ?? this.clientLocale)
+    return jsonResponse(200, await this.annotationsFor(pending, target))
+  }
+
   private installHttp(scope: Context): void {
     const connection = scope.get('connection') as ConnectionLike | undefined
     if (connection === undefined || typeof connection.fetch?.register !== 'function') {
@@ -686,6 +802,12 @@ export class AutoReviewFeedbackRuntime {
       methods: ['GET'],
       requestBody: 'buffered',
       fetch: (request) => this.guard(() => this.translationResponse(request)),
+    })
+    register({
+      path: '/api/auto-review-feedback/annotations',
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: (request) => this.guard(() => this.annotationsResponse(request)),
     })
     register({
       path: '/api/auto-review-feedback/delivery',

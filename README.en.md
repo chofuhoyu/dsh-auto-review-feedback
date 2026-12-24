@@ -21,16 +21,18 @@ dsh plugin --profile web add github:chofuhoyu/dsh-auto-review-feedback
 Refresh the Web page after installing. The plugin:
 
 1. listens to Auto review approval requests and returns the outcome unchanged, never altering allow/deny;
-2. replaces the official approval card in the same seat with a Chinese translation, a note, and the "forward the reviewer reason verbatim" checkbox;
-3. after a rejection, appends the note and reviewer reason to the rejected tool call's `tool/result`, so the model reads them in the tool result.
+2. replaces the official approval card in the same seat with a lossless command inspector, reviewer annotations anchored to exact command fragments, a Chinese translation, a note, and the "forward feedback" checkbox;
+3. after a rejection, appends the note, reviewer reason, and validated structured annotations to the rejected tool call's `tool/result`, so the model reads them in the tool result.
 
 The `@deepseek-ai/dsh-experimental-auto-review` bundle must be installed and enabled; otherwise there is no Auto review denial to take over, and while the plugin still loads, ordinary approvals are untouched.
 
 For local development, replace `github:chofuhoyu/dsh-auto-review-feedback` with the absolute path to your checkout.
 
-Return DeepSeek Harness **Auto review** rejection reasons — and the note you write when rejecting — to the working agent. The card shows a Chinese translation; the forwarded reason stays verbatim.
+Return DeepSeek Harness **Auto review** rejection reasons — and the note you write when rejecting — to the working agent. For shell commands the inspector first lays out the original command losslessly, then a separate plugin-side annotation call anchors the reviewer's concerns to exact command fragments. The card shows a Chinese translation; the forwarded reason stays verbatim.
 
-![Approval card preview](docs/card-preview.svg)
+![Command inspector preview](docs/card-preview.png)
+
+[Expanded floating inspector window](docs/card-inspector-window.png)
 
 ## What it fixes
 
@@ -40,6 +42,7 @@ When Auto review denies a tool call under the `ask` policy, the official card sh
 2. after “Reject” the agent only sees `the user rejected tool "..."`, not why;
 3. a follow-up note (“don't delete build/; use pnpm clean”) arrives too late to match the original context;
 4. the reviewer reason is English.
+5. On a long or densely packed command, a one-line rejection still does not show which part the reviewer objects to.
 
 This plugin only **displays, annotates, and forwards feedback**. It does not decide allow/deny, does not answer the approval waterfall, and does not change tool arguments. On the default path it appends a feedback block to the rejected call's own tool result instead of creating a synthetic user message.
 
@@ -53,13 +56,11 @@ The current default instead enriches the denied call through `tools/post-execute
 
 When Auto review denies and asks, the plugin replaces the official card in the same composer seat:
 
-- Chinese translation by default; the English original can be expanded;
-- the reviewer reason follows its actual rendered line count at the current width and font: up to three lines are shown in full with no disclosure button; longer text starts at three lines and can be expanded, scrolling only within the reason area when space runs out;
-- optional note (default limit 2000 chars, with a counter);
-- the note input stays at three rows; when the card reaches its height limit, the note and actions remain visible while long reasons and commands scroll in their own regions;
-- a command that fits on one rendered line is shown in full; a multiline or overflowing command starts as a one-line preview and expands to the complete, wrapped command in a separately bounded scrolling area;
-- the entire card footprint, including the status strip, actions, and spacing, uses at most half the visible conversation viewport; shorter content keeps its natural height and viewport size changes are re-measured;
-- “Forward the reviewer reason verbatim” checked by default;
+- **Command inspector**: enabled for shell tools with a string `command` argument. The original command is kept verbatim, syntax-highlighted, and numbered by physical source line. Original newlines stay hard lines; they are never joined, removed, or completed with a backslash. In-line soft wrapping prefers breaking after `&&`, `||`, `|`, and `;`, keeping the connector at the end of the previous visual row; it then prefers whitespace between arguments; only a single oversized token such as a long URL or string is split internally by grapheme, with a `↳` continuation gutter. No command needs horizontal scrolling, and copy always copies the original command.
+- **Linked annotations**: one separate plugin-side model call locates the reviewer's reason on exact spans of the original command. Hovering an annotation or highlight is only a preview; clicking pins it and updates the connector. “Focus issues” folds unannotated source lines, the raw-command view stays available, and pager buttons switch annotations. A scan beam and skeleton cards appear while annotations are being computed; when they arrive, highlights sweep in, pins pop, and note cards settle in sequence. All motion degrades to static under reduced-motion settings.
+- **Half-height card and full-screen inspector**: the default card stays within half the conversation viewport, with command and annotations scrolling in their own regions. “Expand inspector” turns the whole card into a floating window covering the session area. Restore, `Esc`, or clicking the backdrop returns to the inline card and keeps the pinned annotation, scroll position, and note draft.
+- Chinese translation by default; the English original can be expanded; the note input stays at three rows, and the note and actions remain visible under the height limit;
+- “Forward the reviewer reason and N annotations” is checked by default;
 - “Allow once” and “Reject and send note”;
 - rejecting with no note and no forwarding is a plain rejection and forwards nothing;
 - allowing never submits a note and never forwards feedback.
@@ -77,9 +78,12 @@ Reviewer reason (verbatim):
 
 Reviewer reason (translated to <targetLanguage>):
 <translation>
+
+Review annotations (structured JSON):
+{"version":1,"annotations":[{"start":11,"end":17,"quote":"build/","title":"Delete directory","note":"This deletes an existing build directory."}]}
 ```
 
-The tool result's own `Error: the user rejected tool "<toolName>"` line already states the decision, so it is not repeated. Empty blocks are omitted. The reviewer original is verbatim, except an explicit truncation marker when it exceeds `maxForwardChars`. The feedback is part of the tool result, so it is visible when the tool row is expanded and is not displayed as a separate user message.
+The tool result's own `Error: the user rejected tool "<toolName>"` line already states the decision, so it is not repeated. Empty blocks are omitted. The reviewer original is verbatim, except an explicit truncation marker when it exceeds `maxForwardChars`. The annotations block appears only when the annotation call for this shell command succeeded and passed validation. `start`/`end` are UTF-16 offsets into the original command, `quote` is a verbatim unique fragment, and `title`/`note` are its heading and explanation. The feedback is part of the tool result, so it is visible when the tool row is expanded and is not displayed as a separate user message.
 
 With `delivery: 'inject'` or `delivery: 'followup'`, the legacy template is a standalone user message instead:
 
@@ -96,6 +100,14 @@ Reviewer reason (translated to <targetLanguage>):
 <translation>
 ```
 
+## Command annotations
+
+Command annotations do not modify DSH upstream or the reviewer's decision. Once the approval request appears, the plugin reads the pending call's original `command` and starts a separate locating-and-explaining model call in parallel: its input is the reviewer's original reason and the command, and its output is up to `maxAnnotations` items of `{quote, title, note}`. The prompt limits it to locating concerns the reviewer already raised: it does not re-decide allow/deny and does not add new findings. Annotation notes are generated directly in the current UI language. The call uses the current session's provider/model unless `annotationModel` is set. On timeout, invalid output, or no uniquely locatable fragments, the card still shows the formatted command and the overall reviewer reason, without highlights or annotation cards; it never blocks approval.
+
+The model never supplies character offsets. It must return a `quote`, and the Host finds it with `indexOf` and requires exactly one occurrence before computing `start`/`end`. Missing, repeated, overlapping, or malformed candidates are dropped. Client rendering (coloring, soft wrap, continuation gutter, numbering) is presentation only; annotation positions are always source-string offsets, so wrapping cannot move a highlight.
+
+0.6.0 covers shell calls with a string `command` argument. Other tools such as file edits and MCP calls are usually simple enough to read directly, so they keep the previous reason card and receive no extra “analysis”. If upstream later offers native structured reviewer annotations, that source can replace this adapter; the current design needs no upstream change.
+
 ## Configuration
 
 Every knob is in the plugin `Config`; unknown fields fail at load instead of being ignored. Override the profile row:
@@ -109,6 +121,9 @@ Every knob is in the plugin `Config`; unknown fields fail at load instead of bei
     targetLanguage: ui
     translate: true
     translateForForward: true
+    annotate: true
+    annotationTimeoutMs: 15000
+    maxAnnotations: 8
     translationProvider: llm
     noteEnabled: true
     noteMaxChars: 2000
@@ -130,6 +145,10 @@ Every knob is in the plugin `Config`; unknown fields fail at load instead of bei
 | `translate` | boolean | `true` | Enable translation for display and forwarding. |
 | `translateForForward` | boolean | `true` | Include the translation block in the forwarded message. |
 | `showOriginal` | boolean | `true` | Offer “Show original”. |
+| `annotate` | boolean | `true` | Run the plugin-side annotation call for shell commands; when off, the inspector and full reviewer reason still appear, without highlights, connectors, or a structured annotations block. |
+| `annotationModel` | string (optional) | current session model | Override the model used by the annotation call. |
+| `annotationTimeoutMs` | number | `15000` | Annotation deadline, 100–120000; a timeout only drops annotations and never affects approval. |
+| `maxAnnotations` | number | `8` | Maximum accepted annotations per command, 1–24; extra or non-unique candidates are dropped. |
 | `translationProvider` | `'llm' \| 'translator' \| 'off'` | `'llm'` | `llm` makes one independent request on the current session route; `translator` prefers host `ctx.translator` and falls back to `llm`; `off` disables. |
 | `translationModel` | string (optional) | current session model | Override the translation model. |
 | `translationTimeoutMs` | number | `10000` | Translation deadline, 100–120000. |
@@ -146,20 +165,21 @@ Default recognition pattern for the shipped ask text:
 
 ## Privacy and data
 
-- **Translation sends data out.** The default `llm` provider sends only the **reviewer reason** (no session content, no tool arguments, no note) to the current session's model provider. Set `translate: false` or `translationProvider: off` to disable.
+- **Translation and annotations send data to a model provider.** The default `llm` translation sends only the **reviewer reason** (no session content, no tool arguments, no note). With `annotate: true`, a second annotation call sends the **reviewer reason and the pending shell command** for this one tool call to the current session's model provider (or `annotationModel`); it includes no full session content, other tool arguments, or your note. Annotation always uses the `llm` route, never `translator`. Set `translate: false` / `translationProvider: off` to disable translation, or `annotate: false` to disable command-annotation forwarding.
 - `translationProvider: translator` uses the optional official `ctx.translator`; it may use anonymous Bing / Google endpoints and must be selected explicitly. Missing service falls back to `llm`.
 - Notes live only in Host process memory until the approval settles. Once forwarded on the default path, the note is part of the durable `tool/result` content; the legacy path stores it in a `user/message`.
-- Dedup sets and translation cache are also in memory only.
+- Dedup sets, translation caches, annotation results, and in-flight requests are also in memory only.
 - The plugin writes **no custom Session events** and never calls `appendPluginRecord`. Model-visible content comes from existing events:
   - `approval/asked.reason`;
   - `approval/decided.outcome`;
   - the existing `tool/result` content, enriched through `tools/post-execute` (default path);
   - the existing `agent/inbox/spliced` / `user/message` produced by `inject()` (legacy modes).
-- Host logs never print the reviewer reason or note body.
+- Annotation results enter model context only through the existing `tool/result` feedback block; they never become Session events and never enter the approval outcome itself. Host logs never print the reviewer reason, command, or note body.
 
 ## Safety
 
 - The plugin only **observes** `approval/request`: it `await next()` and returns that outcome unchanged; it never returns its own outcome.
+- The annotation call is read-only assistance: it is not a verdict and never changes allow/deny. Every `quote` must occur verbatim and uniquely in the command; model output is never executed as a command or HTML. All annotation titles and notes render as plain text.
 - UI unavailable, config route unavailable, invalid pattern, missing `callId`, or a crashed panel all fall back to the official card or full delegation. The plugin never turns a rejection into an allow.
 - Allow once: no note submitted, no feedback.
 - Reject with empty note and no forwarding: no feedback.
@@ -177,6 +197,9 @@ Default recognition pattern for the shipped ask text:
 | No client / config route fails | Official card; no note. `forwardMode: always` still forwards the reviewer reason. |
 | Note POST fails | Card stays open with an error; retry or “Reject without a note”. |
 | Translation timeout / failure | Original + notice; rejection works; no empty translation block. |
+| Annotations disabled / no specific fragment / invalid output / timeout / failure | The command inspector and overall reviewer reason remain; there are no highlights or structured annotations block, and approval is never blocked. |
+| Tool has no `command` argument (non-shell) | Keep the previous reason card; no annotation call. |
+| Shell constructs the lightweight lexer cannot classify | Syntax highlighting is heuristic display; every character still comes verbatim from the source, and soft wrapping never rewrites the command. |
 | Post-execute unavailable / call never settles | No enrichment; Host warning, and an error toast within 6 seconds when `callId` is known. |
 | Cancellation / session close | No feedback; state cleared. |
 | Duplicate submit / replay | Exactly once by approval id / callId. |
@@ -186,10 +209,13 @@ Default recognition pattern for the shipped ask text:
 ## Known limitations
 
 - **The reviewer prompt is not changed.** Making Auto review itself speak Chinese needs an upstream config; this plugin only translates display and forwards feedback.
+- **Annotations are a separate second model call, not native reviewer output.** They can only locate the reviewer's existing reason; they may miss a fragment or fail to find a unique `quote`. Such candidates are dropped rather than guessed. 0.6.0 does not modify DSH upstream.
+- **Only shell `command` is inspected.** Other tools keep the previous card. Syntax coloring is lightweight display tokenization, not a full shell parser; heredoc bodies and continuation backslashes remain on their original lines, but the plugin neither executes nor validates command semantics.
 - **`conversation.approval.detail` cannot be reused.** The official `ui-approval` entry already declares that child slot; declaring it again throws. The card uses the `useChat` standard prop to render the correlated command itself. In `0.2.1-rc.2` the official detail only renders a command (no diff).
 - **The feedback is inside the tool result.** It appears when the denied tool row is expanded; it is not a first-class conversation bubble. That is intentional: the note is lower-priority context than a user turn, and it disappears from the main transcript.
 - **Feedback delivery failures have a 6-second window.** After the card closes the client briefly polls `api/auto-review-feedback/delivery`; a later failure is Host-log only. The approval result is unaffected.
 - **Translation must be ready to be forwarded.** Translation starts when the card appears; if the user rejects before it finishes, the result carries the verbatim reason only. Rejection is never blocked and half a translation is never attached.
+- **Only ready annotations are forwarded.** The annotation call also starts when the card appears; if the user rejects immediately, the feedback block may carry the reviewer reason and only the annotations already available. Rejection never waits for a late annotation.
 - **Approvals without `callId` keep the official card.** Notes and translation are call-id addressed. Host-only `forwardMode: always` still forwards the reason, matched to the next rejected result for the same session/tool.
 - **Legacy modes are opt-in.** `delivery: 'inject'` / `'followup'` still create a synthetic user message and therefore still show the old main-conversation bubble.
 - **Prepend is best-effort.** A future plugin that prepends and short-circuits the approval chain could hide the request. In the target composition ui-approval / ACP are ordinary listeners.

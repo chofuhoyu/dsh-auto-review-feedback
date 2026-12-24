@@ -13,6 +13,7 @@ import { approvalShortcutAction, approvalShortcutHint, type ApprovalShortcutHint
 import { globalApprovalShortcut } from './global-shortcuts.js'
 import { exceedsLineLimit, halfViewportHeight, resolveLineHeight, REVIEW_LINE_LIMIT } from './layout.js'
 import type { PublicConfig } from '../shared/types.js'
+import { CommandReviewCard } from './command-review-card.js'
 
 /** Use layout timing in the browser without warning during SSR tests. */
 const useClientLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
@@ -54,6 +55,23 @@ function noteId(key: string): string {
   return `auto-review-feedback-note-${key.replace(/[^A-Za-z0-9_-]/g, '-')}`
 }
 
+/** Find the pending shell command correlated with an approval call. */
+function commandFromChat(snapshot: ChatSnapshot, callId: string | undefined): string | undefined {
+  if (callId === undefined || callId === '') return undefined
+  for (const node of snapshot.nodes.values()) {
+    if (node.kind !== 'tool-call') continue
+    const root = (node as ChatNode<'tool-call'>).data.root
+    if (root.callId !== callId || 'kind' in root || root.phase !== 'start') continue
+    try {
+      const args: unknown = JSON.parse(root.argsRaw)
+      if (isRecord(args) && typeof args['command'] === 'string') return args['command']
+    } catch {
+      return undefined
+    }
+  }
+  return undefined
+}
+
 function formatError(error: SubmitError, config: PublicConfig, t: AutoReviewFeedbackPanelProps['t']): string {
   switch (error.code) {
     case 'note-too-long':
@@ -76,6 +94,21 @@ function formatError(error: SubmitError, config: PublicConfig, t: AutoReviewFeed
  * @returns the approval card.
  */
 export function AutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): ReactNode {
+  if (props.matched.review === null || typeof props.useChat !== 'function') {
+    return <LegacyAutoReviewFeedbackPanel {...props} />
+  }
+  return <ReviewWithChat {...props} useChat={props.useChat} />
+}
+
+/** Correlate the command before choosing the inspector card. */
+function ReviewWithChat(props: AutoReviewFeedbackPanelProps & { readonly useChat: UseChat }): ReactNode {
+  const command = props.useChat((snapshot: ChatSnapshot) => commandFromChat(snapshot, props.matched.approval.callId))
+  if (command === undefined || command === '') return <LegacyAutoReviewFeedbackPanel {...props} />
+  return <CommandReviewCard {...props} command={command} />
+}
+
+/** Legacy card for ordinary approvals and tools without a shell command. */
+function LegacyAutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): ReactNode {
   const { approval, review } = props.matched
   const [busy, setBusy] = useState<'allow' | 'reject' | null>(null)
   const [note, setNote] = useState('')
@@ -549,20 +582,7 @@ function CommandDetail({ callId, useChat, label, expandLabel, collapseLabel }: {
   const [overflow, setOverflow] = useState(false)
   const code = useRef<HTMLPreElement | null>(null)
   const commandId = useId()
-  const command = useChat((snapshot: ChatSnapshot) => {
-    for (const node of snapshot.nodes.values()) {
-      if (node.kind !== 'tool-call') continue
-      const root = (node as ChatNode<'tool-call'>).data.root
-      if (root.callId !== callId || 'kind' in root || root.phase !== 'start') continue
-      try {
-        const args: unknown = JSON.parse(root.argsRaw)
-        if (isRecord(args) && typeof args['command'] === 'string') return args['command']
-      } catch {
-        return undefined
-      }
-    }
-    return undefined
-  })
+  const command = useChat((snapshot: ChatSnapshot) => commandFromChat(snapshot, callId))
 
   useClientLayoutEffect(() => {
     setExpanded(false)

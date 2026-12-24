@@ -1,5 +1,5 @@
 /** Browser-side calls to the authenticated auto-review-feedback routes. */
-import type { NoteRequest, PublicConfig, TranslationView } from '../shared/types.js';
+import type { AnnotationView, NoteRequest, PublicConfig, TranslationView } from '../shared/types.js';
 /** Document-relative endpoint URL (the served shell owns the mount base). */
 export declare function endpoint(path: string): string;
 /** Normalize the active UI locale to a translation tag. */
@@ -8,6 +8,8 @@ export declare function uiLocale(active: string | undefined): string;
 export declare function isPublicConfig(value: unknown): value is PublicConfig;
 /** Validate one translation view. */
 export declare function isTranslationView(value: unknown): value is TranslationView;
+/** Validate one annotation view. */
+export declare function isAnnotationView(value: unknown): value is AnnotationView;
 /** Delivery state exposed after a rejection. */
 export type DeliveryState = 'pending' | 'delivered' | 'failed';
 /** Whether a wire value is a delivery state. */
@@ -51,3 +53,12 @@ export declare function fetchDeliveryStatus(sessionId: string, callId: string, s
  * @returns a validated view, or undefined on transport/HTTP failure.
  */
 export declare function fetchTranslation(sessionId: string, callId: string, locale: string, timeoutMs: number): Promise<TranslationView | undefined>;
+/**
+ * Read reviewer annotations for a pending shell command.
+ * @param sessionId - pending session identity.
+ * @param callId - pending tool call identity.
+ * @param locale - UI locale / annotation target language.
+ * @param timeoutMs - hard client wait; the host owns the provider timeout.
+ * @returns a validated view, or undefined on transport/HTTP failure.
+ */
+export declare function fetchAnnotations(sessionId: string, callId: string, locale: string, timeoutMs: number): Promise<AnnotationView | undefined>;

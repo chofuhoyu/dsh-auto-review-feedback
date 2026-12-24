@@ -19,6 +19,7 @@ import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import ApprovalService, { type ApprovalOutcome } from '@deepseek-ai/dsh-user-approval'
 import * as AutoReviewFeedback from '../../src/index.js'
 import { TRANSLATION_SYSTEM_PROMPT } from '../../src/host/translate.js'
+import { ANNOTATION_SYSTEM_PROMPT } from '../../src/host/annotate.js'
 
 type Route = { fetch(request: Request): Promise<Response> }
 type ToolResultEvent = Extract<SessionEvent, { type: 'tool/result' }>
@@ -27,6 +28,8 @@ interface HarnessOptions {
   readonly config?: Record<string, unknown>
   readonly askReason?: string
   readonly translation?: 'ok' | 'fail'
+  readonly annotation?: 'ok' | 'fail'
+  readonly command?: string
   readonly adapterMode?: 'single' | 'repeat'
   readonly directDeny?: string
   readonly onApproval?: (request: { sessionId: string; callId: string }) => Promise<ApprovalOutcome>
@@ -61,9 +64,12 @@ function toolCallResponse(id: string, name: string, args: object): StreamChunk[]
 class ScriptedAdapter extends LlmAdapter {
   main = 0
   translationCalls = 0
+  annotationCalls = 0
   constructor(
     private readonly translation: 'ok' | 'fail',
     private readonly mode: 'single' | 'repeat',
+    private readonly annotation: 'ok' | 'fail' = 'ok',
+    private readonly command: string | undefined = undefined,
   ) { super() }
   override async resolveModel(provider: string, model: string) {
     return { provider, id: model, name: model }
@@ -75,10 +81,22 @@ class ScriptedAdapter extends LlmAdapter {
       yield* textResponse('删除构建目录')
       return
     }
+    if (options.system === ANNOTATION_SYSTEM_PROMPT.replace('MAX_ANNOTATIONS', '8')) {
+      this.annotationCalls += 1
+      if (this.annotation === 'fail') throw new Error('annotation provider down')
+      yield* textResponse(JSON.stringify({
+        annotations: [{
+          quote: 'rm -rf build/',
+          title: '删除目录',
+          note: '这会删除已有的构建目录，需要有明确授权。',
+        }],
+      }))
+      return
+    }
     this.main += 1
     const toolCall = this.mode === 'repeat' ? this.main % 2 === 1 : this.main === 1
     if (toolCall) {
-      yield* toolCallResponse('call-1', 'probe', {})
+      yield* toolCallResponse('call-1', 'probe', this.command === undefined ? {} : { command: this.command })
       return
     }
     yield* textResponse('done')
@@ -104,7 +122,12 @@ async function harness(options: HarnessOptions = {}) {
       },
     },
   })
-  const adapter = new ScriptedAdapter(options.translation ?? 'ok', options.adapterMode ?? 'single')
+  const adapter = new ScriptedAdapter(
+    options.translation ?? 'ok',
+    options.adapterMode ?? 'single',
+    options.annotation ?? 'ok',
+    options.command,
+  )
   ctx.llm.registerAdapter(['mock'], adapter)
   await ctx.plugin(AutoReviewFeedback, options.config ?? {})
   await new Promise<void>((resolve) => setTimeout(resolve, 0))
@@ -115,7 +138,7 @@ async function harness(options: HarnessOptions = {}) {
   ctx.tools.register(defineContentToolFixture({
     name: 'probe',
     description: 'probe tool',
-    parameters: {},
+    parameters: { command: { type: 'string' } },
     async execute() {
       runs += 1
       return [{ type: 'text', text: 'body ran' }]
@@ -214,6 +237,14 @@ async function deliveryOf(routes: Map<string, Route>, sessionId: string, callId:
   if (route === undefined) throw new Error('delivery route missing')
   return await route.fetch(new Request(
     `http://localhost/api/auto-review-feedback/delivery?sessionId=${encodeURIComponent(sessionId)}&callId=${encodeURIComponent(callId)}`,
+  ))
+}
+
+async function annotationsOf(routes: Map<string, Route>, sessionId: string, callId: string, locale = 'zh-CN'): Promise<Response> {
+  const route = routes.get('/api/auto-review-feedback/annotations')
+  if (route === undefined) throw new Error('annotations route missing')
+  return await route.fetch(new Request(
+    `http://localhost/api/auto-review-feedback/annotations?sessionId=${encodeURIComponent(sessionId)}&callId=${encodeURIComponent(callId)}&locale=${locale}`,
   ))
 }
 
@@ -472,5 +503,51 @@ describe('host feedback integration', () => {
 
     const tooLong = await postNote(h.routes, { sessionId: 's', callId: 'c', note: '01234567890', forward: true })
     expect([400, 404]).toContain(tooLong.status)
+  })
+
+  it('annotates a denied shell command and forwards the validated annotations as JSON', async () => {
+    const command = 'rm -rf build/ && git push --force origin main'
+    const h = await harness({
+      command,
+      config: { translate: false },
+      onApproval: async ({ sessionId, callId }) => {
+        const response = await annotationsOf(h.routes, sessionId, callId)
+        expect(response.status).toBe(200)
+        const view = await response.json() as {
+          status: string
+          annotations: Array<{ quote: string; title: string; note: string; start: number; end: number }>
+        }
+        expect(view.status).toBe('ok')
+        expect(view.annotations).toEqual([{
+          quote: 'rm -rf build/',
+          title: '删除目录',
+          note: '这会删除已有的构建目录，需要有明确授权。',
+          start: 0,
+          end: 13,
+        }])
+        const note = await postNote(h.routes, { sessionId, callId, note: '', forward: true, locale: 'zh-CN' })
+        expect(note.status).toBe(200)
+        return 'rejected'
+      },
+    })
+    await configOf(h.routes)
+    send(h.agent)
+    await waitForIdle(h.ctx, h.agent)
+
+    expect(h.adapter.annotationCalls).toBe(1)
+    const forwarded = feedbackTexts(h.agent).find(text => text.includes('Review annotations (structured JSON):'))
+    expect(forwarded).toBeDefined()
+    const json = forwarded!.split('Review annotations (structured JSON):\n')[1]!
+    expect(JSON.parse(json)).toEqual({
+      version: 1,
+      annotations: [{
+        start: 0,
+        end: 13,
+        quote: 'rm -rf build/',
+        title: '删除目录',
+        note: '这会删除已有的构建目录，需要有明确授权。',
+      }],
+    })
+    expect(feedbackTexts(h.agent)[0]).toContain('Reviewer reason (verbatim):\nirreversible delete of build/')
   })
 })

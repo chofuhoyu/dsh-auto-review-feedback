@@ -18,6 +18,10 @@ export interface AutoReviewFeedbackConfig {
     translationProvider: TranslationProvider;
     translationModel?: string;
     translationTimeoutMs: number;
+    annotate: boolean;
+    annotationModel?: string;
+    annotationTimeoutMs: number;
+    maxAnnotations: number;
     delivery: DeliveryMode;
     forwardOnDirectDeny: boolean;
 }

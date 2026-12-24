@@ -1,5 +1,5 @@
 /** Browser-side calls to the authenticated auto-review-feedback routes. */
-import type { NoteRequest, PublicConfig, TranslationView } from '../shared/types.js'
+import type { AnnotationView, NoteRequest, PublicConfig, ReviewAnnotation, TranslationView } from '../shared/types.js'
 
 const BASE = 'api/auto-review-feedback'
 
@@ -48,6 +48,9 @@ export function isPublicConfig(value: unknown): value is PublicConfig {
     && isBoolean(value['showOriginal'])
     && isBoolean(value['translate'])
     && isBoolean(value['translateForForward'])
+    && isBoolean(value['annotate'])
+    && isNumber(value['annotationTimeoutMs'])
+    && isNumber(value['maxAnnotations'])
     && (value['translationProvider'] === 'llm' || value['translationProvider'] === 'translator' || value['translationProvider'] === 'off')
     && isNumber(value['translationTimeoutMs'])
     && isString(value['reviewerReasonPattern'])
@@ -58,6 +61,28 @@ export function isTranslationView(value: unknown): value is TranslationView {
   if (!isRecord(value)) return false
   if (!isString(value['targetLanguage'])) return false
   if (value['status'] === 'ok') return isString(value['text'])
+  return value['status'] === 'skipped' || value['status'] === 'failed'
+}
+
+/** Validate one annotation anchor from the host. */
+function isReviewAnnotation(value: unknown): value is ReviewAnnotation {
+  if (!isRecord(value)) return false
+  return isString(value['quote'])
+    && isString(value['title'])
+    && isString(value['note'])
+    && isNumber(value['start'])
+    && isNumber(value['end'])
+    && value['start'] >= 0
+    && value['end'] > value['start']
+}
+
+/** Validate one annotation view. */
+export function isAnnotationView(value: unknown): value is AnnotationView {
+  if (!isRecord(value)) return false
+  if (!isString(value['targetLanguage'])) return false
+  if (value['status'] === 'ok') {
+    return Array.isArray(value['annotations']) && value['annotations'].every(isReviewAnnotation)
+  }
   return value['status'] === 'skipped' || value['status'] === 'failed'
 }
 
@@ -189,6 +214,40 @@ export async function fetchTranslation(
     if (!response.ok) return undefined
     const value: unknown = await response.json()
     return isTranslationView(value) ? value : undefined
+  } catch {
+    return undefined
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * Read reviewer annotations for a pending shell command.
+ * @param sessionId - pending session identity.
+ * @param callId - pending tool call identity.
+ * @param locale - UI locale / annotation target language.
+ * @param timeoutMs - hard client wait; the host owns the provider timeout.
+ * @returns a validated view, or undefined on transport/HTTP failure.
+ */
+export async function fetchAnnotations(
+  sessionId: string,
+  callId: string,
+  locale: string,
+  timeoutMs: number,
+): Promise<AnnotationView | undefined> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => { controller.abort(new Error('annotation request timed out')) }, timeoutMs)
+  try {
+    const query = new URLSearchParams({ sessionId, callId, locale })
+    const response = await fetch(`${endpoint('annotations')}?${query.toString()}`, {
+      method: 'GET',
+      headers: { accept: 'application/json' },
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+    if (!response.ok) return undefined
+    const value: unknown = await response.json()
+    return isAnnotationView(value) ? value : undefined
   } catch {
     return undefined
   } finally {

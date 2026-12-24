@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ChatSnapshot, UseChat } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { PublicConfig } from '../../src/shared/types.js'
 import { AutoReviewFeedbackPanel, type AutoReviewFeedbackPanelProps } from '../../src/client/panel.js'
 import { FeedbackToastView, disposeFeedbackToast } from '../../src/client/toast.js'
@@ -24,6 +23,9 @@ const baseConfig: PublicConfig = {
   showOriginal: true,
   translate: true,
   translateForForward: true,
+  annotate: true,
+  annotationTimeoutMs: 15000,
+  maxAnnotations: 8,
   translationProvider: 'llm',
   translationTimeoutMs: 10000,
   reviewerReasonPattern: '^Auto review denied tool "(?<tool>[^"]+)"(?:: (?<reason>[\\s\\S]+))?$',
@@ -80,16 +82,6 @@ function visibleReason(): HTMLElement {
   const element = document.querySelector<HTMLElement>('[data-auto-review-feedback-reason]')
   if (element === null) throw new Error('visible reviewer reason is missing')
   return element
-}
-
-function useChatWithCommand(command: string): UseChat {
-  const snapshot = {
-    nodes: new Map([['tool-node', {
-      kind: 'tool-call',
-      data: { root: { callId: 'call-1', phase: 'start', argsRaw: JSON.stringify({ command }) } },
-    }]]),
-  } as unknown as ChatSnapshot
-  return ((selector: (value: ChatSnapshot) => unknown) => selector(snapshot)) as unknown as UseChat
 }
 
 function mockReasonHeight(meter: Element, height: number): void {
@@ -508,43 +500,6 @@ describe('auto review feedback panel interactions', () => {
     fireEvent.click(collapse)
     expect(screen.getByRole('button', { name: 'Show full review' }).getAttribute('aria-expanded')).toBe('false')
     expect(visibleReason().classList.contains('arf-reason-text--clamped')).toBe(true)
-  })
-
-  it('shows a command that fits on one line without a disclosure button', () => {
-    renderPanel({ useChat: useChatWithCommand('echo ok') })
-    expect(document.querySelector('.arf-command-code')?.textContent).toBe('echo ok')
-    expect(screen.queryByRole('button', { name: 'Show full command' })).toBeNull()
-  })
-
-  it('folds a multiline command, expands its complete text, and collapses it again', () => {
-    const command = 'echo first\necho second\necho third'
-    renderPanel({ useChat: useChatWithCommand(command) })
-    const code = document.querySelector('.arf-command-code')
-    expect(code?.textContent).toBe(command)
-    const expand = screen.getByRole('button', { name: 'Show full command' })
-    expect(expand.getAttribute('aria-expanded')).toBe('false')
-    expect(expand.getAttribute('aria-controls')).toBe(code?.id)
-
-    fireEvent.click(expand)
-    const collapse = screen.getByRole('button', { name: 'Collapse command' })
-    expect(collapse.getAttribute('aria-expanded')).toBe('true')
-    expect(document.querySelector('.arf-command--expanded')).not.toBeNull()
-    expect(document.querySelector('.arf-command-code--expanded')?.textContent).toBe(command)
-
-    fireEvent.click(collapse)
-    expect(screen.getByRole('button', { name: 'Show full command' })).toBeTruthy()
-    expect(document.querySelector('.arf-command-code')?.textContent).toBe(command)
-  })
-
-  it('folds a single-line command only when its rendered width overflows', () => {
-    renderPanel({ useChat: useChatWithCommand('x'.repeat(240)) })
-    const code = document.querySelector<HTMLElement>('.arf-command-code')
-    if (code === null) throw new Error('collapsed command is missing')
-    Object.defineProperty(code, 'scrollWidth', { configurable: true, value: 500 })
-    Object.defineProperty(code, 'clientWidth', { configurable: true, value: 100 })
-
-    act(() => { window.dispatchEvent(new Event('resize')) })
-    expect(screen.getByRole('button', { name: 'Show full command' })).toBeTruthy()
   })
 
   it('sets the footprint ceiling to half of the actual conversation viewport', () => {

@@ -36,6 +36,9 @@ describe('config validation', () => {
       targetLanguage: 'ui',
       translate: true,
       translateForForward: true,
+      annotate: true,
+      annotationTimeoutMs: 15000,
+      maxAnnotations: 8,
       showOriginal: true,
       translationProvider: 'llm',
       translationTimeoutMs: 10000,
@@ -58,6 +61,9 @@ describe('config validation', () => {
     expect(() => resolveConfig({ noteMaxChars: 0 })).toThrow(/noteMaxChars/)
     expect(() => resolveConfig({ maxForwardChars: 1.5 })).toThrow(/maxForwardChars/)
     expect(() => resolveConfig({ translationTimeoutMs: 99 })).toThrow(/translationTimeoutMs/)
+    expect(() => resolveConfig({ annotationTimeoutMs: 99 })).toThrow(/annotationTimeoutMs/)
+    expect(() => resolveConfig({ maxAnnotations: 0 })).toThrow(/maxAnnotations/)
+    expect(() => resolveConfig({ maxAnnotations: 25 })).toThrow(/maxAnnotations/)
     expect(() => resolveConfig({ noteMaxChars: 100_001 })).toThrow(/noteMaxChars/)
   })
 
@@ -69,6 +75,7 @@ describe('config validation', () => {
 
   it('rejects a whitespace translation model', () => {
     expect(() => resolveConfig({ translationModel: '   ' })).toThrow(/translationModel/)
+    expect(() => resolveConfig({ annotationModel: '   ' })).toThrow(/annotationModel/)
   })
 
   it('accepts every supported enum value', () => {
