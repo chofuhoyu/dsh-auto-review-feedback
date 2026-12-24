@@ -62,7 +62,10 @@ export declare const zh: {
     readonly 'review.raw': "原始命令";
     readonly 'review.formatted': "格式化视图";
     readonly 'review.expand': "放大检查";
+    readonly 'review.expandInline': "全屏检查";
+    readonly 'review.exitFullscreen': "退出全屏";
     readonly 'review.collapseWindow': "还原窗口";
+    readonly 'review.explainSeparators': "解释分隔符";
     readonly 'review.copy': "复制原始命令";
     readonly 'review.copied': "已复制原始命令";
     readonly 'review.copyFailed': "复制失败，请检查剪贴板权限";
@@ -77,6 +80,15 @@ export declare const zh: {
     readonly 'review.expandTitle': "把整张卡展开成悬浮检查窗口";
     readonly 'review.forwardAnnotations': "一并转交评审意见和 {count} 条批注";
     readonly 'review.forwardForcedAnnotations': "评审意见和 {count} 条批注将一并转交";
+    readonly 'review.forwardAnnotationsLazy': "一并转交审查意见与批注";
+    readonly 'review.forwardForcedAnnotationsLazy': "审查意见与批注将一并转交";
+    readonly 'review.opAria': "解释 {token}";
+    readonly 'review.op.semicolon': "; 分隔前后两条命令";
+    readonly 'review.op.and': "&& 前一条成功后才执行后一条";
+    readonly 'review.op.or': "|| 前一条失败后才执行后一条";
+    readonly 'review.op.pipe': "| 把前一条命令的输出传给后一条";
+    readonly 'review.op.amp': "& 在后台执行前一条命令";
+    readonly 'review.op.pipeAnd': "|& 把标准输出和标准错误一起传给下一条";
     readonly 'review.privacy': "评审意见、批注请求和翻译会发送给当前模型提供方。";
     readonly 'review.noteLabel': "补充说明（可选，会随被拒调用转交给 agent）";
     readonly 'review.clickToLocateHint': "点击高亮或批注定位";

@@ -565,13 +565,123 @@ export const STYLES = `
 .arf-raw-code::selection, .arf-code-row::selection, .arf-tok::selection { background: color-mix(in srgb, var(--dsw-alias-brand-primary, #247bbf) 24%, transparent); }
 
 .arf-overlay { position: fixed; inset: 0; z-index: 2147483000; display: flex; }
-.arf-overlay-backdrop { position: absolute; inset: 0; background: color-mix(in srgb, var(--dsw-alias-bg-base, #f3f5f9) 38%, rgba(8, 15, 26, .35)); backdrop-filter: blur(8px) saturate(.86); -webkit-backdrop-filter: blur(8px) saturate(.86); animation: arf-overlay-in .25s ease both; }
-.arf-overlay-card { position: absolute; inset: 20px; z-index: 1; display: flex; min-width: 0; min-height: 0; animation: arf-window-in .32s cubic-bezier(.22, 1, .36, 1) both; }
-.arf-overlay-card .arf-card { display: flex; flex: 1; flex-direction: column; width: 100%; height: 100%; max-width: none; max-height: none; border-radius: var(--dsw-radius-xl, 20px); box-shadow: 0 26px 90px -26px rgba(7, 17, 34, .55), 0 0 0 1px var(--dsw-alias-border-l1, #e5e7eb); }
-.arf-overlay-card .arf-inspector { flex: 1 1 auto; min-height: 0; grid-template-columns: minmax(0, 1fr) 318px; }
+.arf-overlay-backdrop { position: absolute; inset: 0; background: var(--dsw-alias-bg-base, #f3f5f9); }
+.arf-overlay-card { position: absolute; inset: 0; z-index: 1; display: flex; min-width: 0; min-height: 0; }
+.arf-overlay-card .arf-card { display: flex; flex: 1; flex-direction: column; width: 100%; height: 100%; max-width: none; max-height: none; border: 0; border-radius: 0; box-shadow: none; }
+.arf-overlay-card .arf-inspector { flex: 1 1 auto; min-height: 0; overflow: hidden; grid-template-columns: minmax(0, 1fr) 318px; grid-template-rows: minmax(0, 1fr); }
 .arf-overlay-card .arf-code-viewport { max-height: none; }
 .arf-overlay-card .arf-review-title { font-size: 17px; line-height: 25px; }
 .arf-overlay-card .arf-verdict-text { max-height: 6.2em; }
+
+.arf-root--reading { max-height: calc(var(--arf-footprint-max) * 1.68); }
+.arf-root--reading .arf-card { max-height: calc(var(--arf-footprint-max) * 1.68 - 20px); }
+.arf-body--compact { overflow-y: auto; padding-bottom: 8px; }
+.arf-compact-command {
+  display: flex; flex: none; align-items: center; gap: 8px;
+  min-width: 0; padding: 7px 8px;
+  border: 1px solid var(--dsw-alias-border-l1, #e5e7eb); border-radius: 9px;
+  background: var(--dsw-alias-bg-layer-2, #f7f8fa);
+}
+.arf-compact-command-label { flex: none; color: var(--dsw-alias-label-secondary, #4b5563); font-size: 11px; }
+.arf-compact-command-code {
+  flex: 1 1 auto; min-width: 0; overflow: hidden;
+  color: var(--dsw-alias-label-primary, #1d2129);
+  font-family: var(--dsw-alias-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap;
+}
+.arf-compact-expand {
+  flex: none; padding: 2px 4px; border: 0; border-radius: 5px;
+  background: transparent; color: var(--dsw-alias-link, #247bbf);
+  font: inherit; font-size: 11px; cursor: pointer;
+}
+.arf-compact-expand:hover { text-decoration: underline; }
+.arf-verdict--card { flex: none; }
+.arf-verdict-reason { position: relative; }
+.arf-verdict-text--collapsed {
+  display: block; -webkit-line-clamp: unset; max-height: calc(2 * 1.55em);
+  overflow: hidden;
+}
+.arf-verdict-text--expanded { max-height: 5.2em; overflow-y: auto; }
+.arf-verdict-fade {
+  position: absolute; right: 0; bottom: 0; left: 0; height: 1.55em;
+  pointer-events: none;
+  background: linear-gradient(to top, var(--dsw-alias-bg-layer-2, #f7f8fa), transparent);
+}
+.arf-verdict-more {
+  align-self: flex-start; padding: 2px 0 0;
+  border: 0; background: transparent; color: var(--dsw-alias-link, #247bbf);
+  font: inherit; font-size: 11px; cursor: pointer;
+}
+.arf-verdict-more:hover { text-decoration: underline; }
+.arf-overlay .arf-strip {
+  border-bottom: 1px solid var(--dsw-alias-border-l1, #e5e7eb);
+  background: var(--dsw-alias-bg-layer-1, #fff);
+  color: var(--dsw-alias-label-secondary, #4b5563);
+}
+.arf-window-exit {
+  margin-left: auto; padding: 4px 10px;
+  border: 1px solid var(--dsw-alias-border-l1, #e5e7eb); border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-1, #fff); color: var(--dsw-alias-label-primary, #1d2129);
+  font: inherit; font-size: 12px; cursor: pointer;
+}
+.arf-window-exit:hover { border-color: var(--dsw-alias-label-tertiary, #6b7280); }
+.arf-window-loading {
+  flex: none; height: 2px; margin: -10px -16px 4px;
+  overflow: hidden; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--dsw-alias-state-warn-primary, #f59e0b), transparent);
+  background-size: 42% 100%; background-repeat: no-repeat;
+  animation: arf-line-run 1.2s linear infinite;
+}
+.arf-overlay .arf-verdict-text--expanded { max-height: min(38vh, 320px); }
+.arf-overlay .arf-verdict-text--collapsed { max-height: calc(2 * 1.55em); }
+.arf-overlay .arf-rail { min-height: 0; overflow: hidden; }
+.arf-overlay .arf-rail-list { min-height: 0; overflow-y: auto; }
+.arf-explain-toggle {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 4px;
+  border: 0; background: transparent; color: var(--dsw-alias-label-secondary, #4b5563);
+  font: inherit; font-size: 11px; cursor: pointer;
+}
+.arf-switch {
+  position: relative; flex: none; width: 26px; height: 15px;
+  border-radius: 999px; background: color-mix(in srgb, var(--dsw-alias-label-tertiary, #6b7280) 32%, transparent);
+  transition: background .15s ease;
+}
+.arf-switch i {
+  position: absolute; top: 2px; left: 2px; width: 11px; height: 11px;
+  border-radius: 50%; background: var(--dsw-alias-bg-layer-1, #fff);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .18); transition: transform .15s ease;
+}
+.arf-explain-toggle[aria-checked="true"] .arf-switch { background: var(--dsw-alias-state-warn-primary, #f59e0b); }
+.arf-explain-toggle[aria-checked="true"] .arf-switch i { transform: translateX(11px); }
+.arf-opbtn {
+  display: inline-flex; align-items: center; padding: 0 4px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary, #f59e0b) 34%, transparent);
+  border-radius: 5px; background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #f59e0b) 9%, transparent);
+  color: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #f59e0b) 72%, var(--dsw-alias-label-primary, #1d2129));
+  font: inherit; cursor: pointer; animation: arf-op-in .16s ease both;
+}
+.arf-opbtn:hover, .arf-opbtn:focus-visible {
+  border-color: var(--dsw-alias-state-warn-primary, #f59e0b);
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #f59e0b) 16%, transparent);
+  outline: none;
+}
+.arf-optip {
+  position: fixed; z-index: 2147483001; width: max-content; max-width: 246px;
+  padding: 7px 9px; border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary, #f59e0b) 32%, var(--dsw-alias-border-l1, #e5e7eb));
+  border-radius: 8px; background: var(--dsw-alias-bg-layer-1, #fff);
+  color: var(--dsw-alias-label-primary, #1d2129);
+  box-shadow: 0 10px 26px -14px rgba(7, 17, 34, .38);
+  font-size: 11.5px; line-height: 1.5; transform: translateY(-100%); pointer-events: none;
+}
+.arf-optip--below { transform: none; }
+@media (max-width: 720px) {
+  .arf-body--compact .arf-verdict { order: -1; }
+  .arf-body--compact .arf-compact-command { order: 0; }
+  .arf-body--compact .arf-note { order: 1; }
+  .arf-body--compact .arf-error, .arf-body--compact .arf-status { order: 2; }
+}
+@keyframes arf-line-run { from { background-position: -42% 0; } to { background-position: 142% 0; } }
+@keyframes arf-op-in { from { opacity: 0; transform: translateY(2px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
 
 @keyframes arf-sweep-in { from { opacity: .1; transform: scaleX(.2); } to { opacity: 1; transform: scaleX(1); } }
 @keyframes arf-pin-pop { 0% { opacity: 0; scale: .2; } 65% { opacity: 1; scale: 1.2; } 100% { opacity: 1; scale: 1; } }
@@ -593,7 +703,7 @@ export const STYLES = `
   .arf-stage-meta { display: none; }
 }
 @media (max-width: 760px) {
-  .arf-overlay-card { inset: 10px; }
+  .arf-overlay-card { inset: 0; }
   .arf-overlay-card .arf-inspector { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .arf-overlay-card .arf-rail { max-height: 150px; }
 }

@@ -150,6 +150,7 @@ describe('command inspector card', () => {
     const command = 'echo one && echo two\necho three'
     routeFetch({ annotations: () => annotationsResponse(command, ['echo two']) })
     renderPanel({ config: baseConfig, useChat: useChatWithCommand(command) })
+    fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
     await waitFor(() => { expect(document.querySelector('.arf-note-card')).not.toBeNull() })
 
     expect(document.querySelector('.arf-command-code')).toBeNull()
@@ -168,6 +169,7 @@ describe('command inspector card', () => {
     const command = 'echo one && echo two'
     routeFetch({ annotations: () => annotationsResponse(command, ['echo one', 'echo two']) })
     renderPanel({ config: baseConfig, useChat: useChatWithCommand(command) })
+    fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
     await waitFor(() => { expect(document.querySelectorAll('.arf-note-card')).toHaveLength(2) })
     const notes = [...document.querySelectorAll<HTMLElement>('.arf-note-card')]
     const path = (): string | null => document.querySelector('.arf-link-path')?.getAttribute('d') ?? null
@@ -189,6 +191,7 @@ describe('command inspector card', () => {
     const command = 'echo one\necho two\necho three'
     routeFetch({ annotations: () => annotationsResponse(command, ['echo two']) })
     renderPanel({ config: baseConfig, useChat: useChatWithCommand(command) })
+    fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
     await waitFor(() => { expect(document.querySelector('.arf-note-card')).not.toBeNull() })
 
     const focusButton = screen.getByRole('button', { name: 'Focus issues' })
@@ -206,7 +209,7 @@ describe('command inspector card', () => {
   it('expands into a floating dialog covering the portrait and collapses with Escape', async () => {
     routeFetch()
     renderPanel({ useChat: useChatWithCommand('echo ok') })
-    fireEvent.click(screen.getByRole('button', { name: 'Expand inspector' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
     expect(document.querySelector('[data-arf-overlay]')).not.toBeNull()
     expect(screen.getByRole('dialog')).toBeTruthy()
     expect(document.body.style.overflow).toBe('hidden')
@@ -221,6 +224,7 @@ describe('command inspector card', () => {
     const matched = makeMatched()
     const fetchMock = routeFetch()
     renderPanel({ useChat: useChatWithCommand('echo ok') }, matched)
+    fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
     await waitFor(() => { expect(document.querySelector('.arf-inspector')).not.toBeNull() })
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'use pnpm clean' } })
     fireEvent.click(screen.getByRole('button', { name: 'Reject and send note' }))
@@ -231,5 +235,30 @@ describe('command inspector card', () => {
     const body = JSON.parse(String((noteCall?.[1] as RequestInit | undefined)?.body)) as Record<string, unknown>
     expect(body).toMatchObject({ sessionId: 'session-1', callId: 'call-1', note: 'use pnpm clean', forward: true, locale: 'zh-CN' })
     expect(fetchMock.mock.calls.some(call => String(call[0]).includes('/annotations'))).toBe(true)
+  })
+
+  it('keeps annotations lazy and keeps the rail stable while explaining separators', async () => {
+    const command = 'echo one && echo two'
+    const fetchMock = routeFetch({ annotations: () => annotationsResponse(command, ['echo one', 'echo two']) })
+    renderPanel({ useChat: useChatWithCommand(command) })
+
+    expect(fetchMock.mock.calls.some(call => String(call[0]).includes('/annotations'))).toBe(false)
+    expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy()
+    expect(screen.getByRole('textbox')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
+    await waitFor(() => { expect(document.querySelectorAll('.arf-note-card')).toHaveLength(2) })
+    const notes = [...document.querySelectorAll('.arf-note-card')]
+    const callsAfterOpen = fetchMock.mock.calls.filter(call => String(call[0]).includes('/annotations')).length
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Explain separators' }))
+    const operator = document.querySelector<HTMLButtonElement>('.arf-opbtn')
+    expect(operator?.textContent).toBe('&&')
+    expect(document.querySelectorAll('.arf-note-card')[0]).toBe(notes[0])
+    expect(document.querySelectorAll('.arf-note-card')[1]).toBe(notes[1])
+    expect(fetchMock.mock.calls.filter(call => String(call[0]).includes('/annotations')).length).toBe(callsAfterOpen)
+
+    fireEvent.mouseEnter(operator!)
+    expect(screen.getByRole('tooltip').textContent).toContain('&&')
   })
 })
