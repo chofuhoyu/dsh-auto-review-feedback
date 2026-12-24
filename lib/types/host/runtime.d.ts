@@ -2,8 +2,7 @@
 import type { Context } from '@deepseek-ai/cordis';
 import type { DeliveryMode } from '../shared/types.js';
 import type { ResolvedConfig } from './config.js';
-/** Delivery state exposed to the browser after a rejection. */
-export type DeliveryState = 'pending' | 'delivered' | 'failed';
+export type { DeliveryState } from '../shared/types.js';
 /** Concrete delivery destination after resolving the configured mode. */
 export type DeliveryTarget = 'tool-result' | 'inject' | 'followup';
 /**
@@ -28,6 +27,8 @@ export declare class AutoReviewFeedbackRuntime {
     private readonly pendingEnrichments;
     private readonly pendingToolEnrichments;
     private readonly deliveryStatus;
+    private readonly reviewListeners;
+    private readonly service;
     private clientLocale;
     private httpReady;
     private disposed;
@@ -40,6 +41,17 @@ export declare class AutoReviewFeedbackRuntime {
     get pendingReviewCount(): number;
     /** Messages waiting for their tool result (diagnostics/tests). */
     get pendingDeliveryCount(): number;
+    /** Build the current host-facing snapshot for one pending approval. */
+    private describeReview;
+    /** Stage feedback through the same validation used by the browser route. */
+    private submitFeedback;
+    private deliveryStateFor;
+    /** Project one pending approval into the versioned review snapshot. */
+    private snapshotOf;
+    /** Tell host plugins that one pending review is ready to render. */
+    private notifyReviewUpdated;
+    private notifyReviewRemoved;
+    private emitReview;
     /** Clear every in-memory structure and abort active translations. */
     dispose(): void;
     /** Observe one approval without changing its semantics. */
@@ -80,6 +92,8 @@ export declare class AutoReviewFeedbackRuntime {
     private translationFor;
     private configResponse;
     private noteResponse;
+    /** Validate and stage one note while the approval is still pending. */
+    private applyNote;
     private translationResponse;
     private annotationsResponse;
     private installHttp;

@@ -188,6 +188,17 @@ Default recognition pattern for the shipped ask text:
 - Cross-session: only the tool result owned by the session/agent from the approval request is enriched.
 - Dedup: `(sessionId, callId)`, or `(sessionId, toolName, reason hash)` when `callId` is absent.
 
+## Host integration
+
+The plugin registers an `autoReviewFeedback` Host service (`protocol: 1`) so sibling plugins in the same profile (currently `dsh-bark`) can read the pending review without re-parsing approval text or reimplementing translation:
+
+- `describe(sessionId, callId)` returns the current snapshot: raw approval text, `displayReason`, the parsed reviewer reason, the pending shell command, translation and annotation results, and the complete public configuration. Translation or annotations still in flight report `loading`.
+- `submit({ sessionId, callId, note, forward, locale })` applies the same validation as `POST /api/auto-review-feedback/note` and stages the note and forward choice before the approval settles.
+- `delivery(sessionId, callId)` reports the post-rejection delivery state; `subscribe(listener)` publishes updates when a snapshot is created, translation or annotations become ready, or the pending approval disappears.
+- `cardAsset()` returns this plugin's built `lib/client.js` and its SHA-256. A remote renderer can execute the same browser bundle, so card copy, the shell inspector, annotations, notes, and forwarding choices follow plugin updates instead of being duplicated.
+
+`dsh-bark` forwards the snapshot and client bundle to its relay, whose session page executes the same card. When this plugin is absent, older, or the bundle is unavailable, the relay keeps its plain approval card; the approval itself is unaffected.
+
 ## Degradation
 
 | Scenario | Behavior |

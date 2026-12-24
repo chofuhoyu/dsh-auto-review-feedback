@@ -13,6 +13,8 @@ export declare const name = "auto-review-feedback";
 export declare const inject: string[];
 export { Config };
 export type { AutoReviewFeedbackConfig } from './host/config.js';
+export type { AutoReviewFeedbackService } from './host/service.js';
+export type { FeedbackSubmitRequest, FeedbackSubmitResult, ReviewAnnotationView, ReviewCardAsset, ReviewServiceEvent, ReviewSnapshot, ReviewTranslationView, } from './shared/types.js';
 /**
  * Install the observer, the authenticated client routes, and the feedback
  * queues. Invalid configuration throws here, at load time.

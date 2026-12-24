@@ -18,6 +18,7 @@ import AgentRegistry from '@deepseek-ai/dsh-agent'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import ApprovalService, { type ApprovalOutcome } from '@deepseek-ai/dsh-user-approval'
 import * as AutoReviewFeedback from '../../src/index.js'
+import type { AutoReviewFeedbackService, ReviewServiceEvent } from '../../src/index.js'
 import { TRANSLATION_SYSTEM_PROMPT } from '../../src/host/translate.js'
 import { ANNOTATION_SYSTEM_PROMPT } from '../../src/host/annotate.js'
 
@@ -249,6 +250,79 @@ async function annotationsOf(routes: Map<string, Route>, sessionId: string, call
 }
 
 describe('host feedback integration', () => {
+  it('exposes a structured review snapshot and the client bundle through the host service', async () => {
+    const seen: ReviewServiceEvent[] = []
+    let release: () => void = () => {}
+    const ready = new Promise<void>((resolve) => { release = resolve })
+    let off: (() => void) | undefined
+    const h = await harness({
+      command: 'rm -rf build/',
+      onApproval: async ({ sessionId, callId }) => {
+        const service = h.ctx.get('autoReviewFeedback') as AutoReviewFeedbackService | undefined
+        expect(service?.protocol).toBe(1)
+        const check = (): void => {
+          const snapshot = service?.describe(sessionId, callId)
+          if (snapshot === undefined) return
+          if (snapshot.translation.status !== 'loading' && snapshot.annotations.status !== 'loading') release()
+        }
+        off = service!.subscribe((event) => {
+          seen.push(event)
+          check()
+        })
+        const initial = service!.describe(sessionId, callId)
+        expect(initial).toMatchObject({
+          protocol: 1,
+          kind: 'review',
+          sessionId,
+          callId,
+          toolName: 'probe',
+          reason: {
+            raw: 'Auto review denied tool "probe": irreversible delete of build/',
+            reviewer: 'irreversible delete of build/',
+          },
+          command: 'rm -rf build/',
+        })
+        expect(['loading', 'ok']).toContain(initial!.translation.status)
+        expect(['loading', 'ok']).toContain(initial!.annotations.status)
+        check()
+        await ready
+        const settled = service!.describe(sessionId, callId)
+        expect(settled?.translation).toMatchObject({ status: 'ok', text: '删除构建目录', targetLanguage: 'zh-CN' })
+        expect(settled?.annotations.status).toBe('ok')
+        if (settled?.annotations.status === 'ok') {
+          expect(settled.annotations.annotations[0]).toMatchObject({
+            start: 0,
+            end: 13,
+            quote: 'rm -rf build/',
+            title: '删除目录',
+          })
+        }
+        const submitted = await service!.submit({
+          sessionId,
+          callId,
+          note: '不要删 build/，改用 pnpm clean。',
+          forward: true,
+          locale: 'zh-CN',
+        })
+        expect(submitted).toEqual({ ok: true })
+        const asset = await service!.cardAsset()
+        expect(asset?.source).toContain('window.__ModuleLoader__.load')
+        expect(asset?.hash).toMatch(/^[0-9a-f]{64}$/)
+        return 'rejected'
+      },
+    })
+    await configOf(h.routes)
+    send(h.agent)
+    await waitForIdle(h.ctx, h.agent)
+
+    expect(feedbackTexts(h.agent)[0]).toContain('User note:\n不要删 build/，改用 pnpm clean。')
+    expect(feedbackTexts(h.agent)[0]).toContain('Review annotations (structured JSON):')
+    expect(seen.some(event => event.type === 'removed')).toBe(true)
+    off?.()
+    const service = h.ctx.get('autoReviewFeedback') as AutoReviewFeedbackService | undefined
+    expect(service?.delivery('integration', 'call-1')).toBe('delivered')
+  })
+
   it('attaches note + verbatim reason + translation to the rejected tool result exactly once', async () => {
     const h = await harness({
       onApproval: async ({ sessionId, callId }) => {

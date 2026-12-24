@@ -5,14 +5,28 @@ import type { Session, SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
 import type { PostToolDecision, ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 import type { ApprovalOutcome, ApprovalRequestEvent } from '@deepseek-ai/dsh-user-approval/types'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
-import type { AnnotationView, DeliveryMode, PublicConfig, TranslationView } from '../shared/types.js'
+import type {
+  AnnotationView,
+  DeliveryMode,
+  DeliveryState,
+  FeedbackSubmitRequest,
+  FeedbackSubmitResult,
+  PublicConfig,
+  ReviewAnnotationView,
+  ReviewServiceEvent,
+  ReviewSnapshot,
+  ReviewTranslationView,
+  TranslationView,
+} from '../shared/types.js'
 import { buildFeedbackMessage, buildToolResultFeedback, truncateReviewerReason } from '../shared/template.js'
 import { parseReviewAsk } from '../shared/parse.js'
 import { AnnotationService, type AnnotationResult, type AnnotationRuntime } from './annotate.js'
+import { loadCardAsset } from './card-asset.js'
 import type { ResolvedConfig } from './config.js'
 import { normalizeLocale, publicConfig, resolveTargetLanguage } from './config.js'
 import { DeliveredSet, deliveryKey } from './dedup.js'
 import { errorResponse, isRecord, jsonResponse, readJsonBody, stringField, booleanField } from './http.js'
+import { AUTO_REVIEW_FEEDBACK_SERVICE, type AutoReviewFeedbackService } from './service.js'
 import { TranslationService, translationRouteOf, type TranslationResult, type TranslationRuntime } from './translate.js'
 
 /** One review ask awaiting a browser answer/note. */
@@ -23,6 +37,8 @@ interface PendingReview {
   readonly agent: Agent
   toolName: string
   reason: string | undefined
+  rawReason: string | undefined
+  displayReason: { readonly en: string; readonly [locale: string]: string } | undefined
   command: string | undefined
   isReview: boolean
   targetLanguage: string
@@ -37,8 +53,7 @@ interface PendingReview {
   readonly at: number
 }
 
-/** Delivery state exposed to the browser after a rejection. */
-export type DeliveryState = 'pending' | 'delivered' | 'failed'
+export type { DeliveryState } from '../shared/types.js'
 
 /** One prepared message waiting for its committed tool result (legacy modes). */
 interface PendingDelivery {
@@ -107,6 +122,18 @@ function isRejectionResult(result: Readonly<ToolExecutionResult>, toolName: stri
     && result.error?.message.startsWith(`the user rejected tool "${toolName}"`) === true
 }
 
+/** Map feedback validation codes onto the browser-facing HTTP status. */
+function noteStatus(code: string): number {
+  switch (code) {
+    case 'approval-not-pending': return 404
+    case 'note-too-long':
+    case 'note-disabled':
+    case 'bad-request':
+      return 400
+    default: return 400
+  }
+}
+
 /** Find the original shell command for one pending tool call in the session log. */
 function commandForCall(agent: Agent, callId: string): string | undefined {
   const events = agent.session.snapshotEvents()
@@ -134,6 +161,8 @@ export class AutoReviewFeedbackRuntime {
   private readonly pendingEnrichments = new Map<string, PendingEnrichment>()
   private readonly pendingToolEnrichments = new Map<string, PendingEnrichment[]>()
   private readonly deliveryStatus = new Map<string, { state: DeliveryState; at: number }>()
+  private readonly reviewListeners = new Set<(event: ReviewServiceEvent) => void>()
+  private readonly service: AutoReviewFeedbackService
   private clientLocale: string | undefined
   private httpReady = false
   private disposed = false
@@ -154,6 +183,17 @@ export class AutoReviewFeedbackRuntime {
       logger: ctx.logger,
     }
     this.annotator = new AnnotationService(annotationRuntime, config)
+    this.service = {
+      protocol: 1,
+      describe: (sessionId, callId) => this.describeReview(sessionId, callId),
+      submit: request => this.submitFeedback(request),
+      delivery: (sessionId, callId) => this.deliveryStateFor(sessionId, callId),
+      subscribe: (listener) => {
+        this.reviewListeners.add(listener)
+        return () => { this.reviewListeners.delete(listener) }
+      },
+      cardAsset: () => loadCardAsset(),
+    }
   }
 
   /** Install listeners, routes, and disposal. */
@@ -162,6 +202,7 @@ export class AutoReviewFeedbackRuntime {
     this.ctx.on('tools/post-execute', this.onPostExecute)
     this.ctx.on('session/event', this.onSessionEvent)
     this.ctx.inject(['connection'], (scope) => { this.installHttp(scope) })
+    this.ctx.provide(AUTO_REVIEW_FEEDBACK_SERVICE, this.service)
     this.ctx.effect(() => () => { this.dispose() }, 'auto-review-feedback: dispose')
     this.ctx.logger.info(
       `auto-review-feedback: active (forwardMode=${this.config.forwardMode}, delivery=${this.config.delivery}, translation=${this.config.translate ? this.config.translationProvider : 'off'})`,
@@ -185,6 +226,82 @@ export class AutoReviewFeedbackRuntime {
     return total
   }
 
+  /** Build the current host-facing snapshot for one pending approval. */
+  private describeReview(sessionId: string, callId: string): ReviewSnapshot | undefined {
+    const pending = this.pendingReviews.get(this.pendingKey(sessionId, callId))
+    return pending === undefined ? undefined : this.snapshotOf(pending)
+  }
+
+  /** Stage feedback through the same validation used by the browser route. */
+  private async submitFeedback(request: FeedbackSubmitRequest): Promise<FeedbackSubmitResult> {
+    if (typeof request.sessionId !== 'string' || request.sessionId === ''
+      || typeof request.callId !== 'string' || request.callId === ''
+      || typeof request.note !== 'string' || typeof request.forward !== 'boolean') {
+      return { ok: false, code: 'bad-request', message: 'sessionId, callId, note and forward are required' }
+    }
+    const result = this.applyNote(request)
+    if (result.ok) return { ok: true }
+    return result
+  }
+
+  private deliveryStateFor(sessionId: string, callId: string): DeliveryState | undefined {
+    return this.deliveryStatus.get(this.deliveryMapKey(sessionId, callId))?.state
+  }
+
+  /** Project one pending approval into the versioned review snapshot. */
+  private snapshotOf(pending: PendingReview): ReviewSnapshot {
+    const targetLanguage = pending.targetLanguage
+    const annotationTargetLanguage = pending.annotationTargetLanguage
+    const translation: ReviewTranslationView = pending.translation !== undefined
+      ? this.translationView(pending.translation, targetLanguage)
+      : pending.translationPromise !== undefined
+        ? { status: 'loading', targetLanguage }
+        : { status: 'skipped', targetLanguage }
+    const annotations: ReviewAnnotationView = pending.annotations !== undefined
+      ? this.annotationView(pending.annotations, annotationTargetLanguage)
+      : pending.annotationsPromise !== undefined
+        ? { status: 'loading', targetLanguage: annotationTargetLanguage }
+        : { status: 'skipped', targetLanguage: annotationTargetLanguage }
+    return {
+      protocol: 1,
+      kind: pending.isReview ? 'review' : 'approval',
+      sessionId: pending.sessionId,
+      callId: pending.callId,
+      toolName: pending.toolName,
+      reason: {
+        ...pending.rawReason === undefined ? {} : { raw: pending.rawReason },
+        ...pending.displayReason === undefined ? {} : { displayReason: pending.displayReason },
+        ...pending.reason === undefined ? {} : { reviewer: pending.reason },
+      },
+      ...pending.command === undefined ? {} : { command: pending.command },
+      translation,
+      annotations,
+      config: publicConfig(this.config, targetLanguage),
+    }
+  }
+
+  /** Tell host plugins that one pending review is ready to render. */
+  private notifyReviewUpdated(pending: PendingReview): void {
+    if (this.pendingReviews.get(pending.key) !== pending) return
+    this.emitReview({ type: 'updated', snapshot: this.snapshotOf(pending) })
+  }
+
+  private notifyReviewRemoved(sessionId: string, callId: string): void {
+    this.emitReview({ type: 'removed', sessionId, callId })
+  }
+
+  private emitReview(event: ReviewServiceEvent): void {
+    for (const listener of [...this.reviewListeners]) {
+      try {
+        listener(event)
+      } catch (error: unknown) {
+        this.ctx.logger.warn(
+          `auto-review-feedback: review listener failed: ${error instanceof Error ? error.message : String(error)}`,
+        )
+      }
+    }
+  }
+
   /** Clear every in-memory structure and abort active translations. */
   dispose(): void {
     if (this.disposed) return
@@ -197,6 +314,7 @@ export class AutoReviewFeedbackRuntime {
     this.pendingToolEnrichments.clear()
     this.deliveryStatus.clear()
     this.delivered.clear()
+    this.reviewListeners.clear()
   }
 
   /** Observe one approval without changing its semantics. */
@@ -248,6 +366,8 @@ export class AutoReviewFeedbackRuntime {
         agent: request.agent,
         toolName: request.toolName,
         reason: parsed?.reason,
+        rawReason: request.reason,
+        displayReason: request.displayReason,
         command: undefined,
         isReview,
         targetLanguage: resolveTargetLanguage(this.config, this.clientLocale),
@@ -265,6 +385,8 @@ export class AutoReviewFeedbackRuntime {
     } else {
       pending.toolName = request.toolName
       pending.reason = parsed?.reason ?? pending.reason
+      if (request.reason !== undefined) pending.rawReason = request.reason
+      if (request.displayReason !== undefined) pending.displayReason = request.displayReason
       pending.isReview ||= isReview
     }
     if (pending.command === undefined) pending.command = commandForCall(request.agent, callId)
@@ -274,16 +396,19 @@ export class AutoReviewFeedbackRuntime {
     if (pending.isReview && pending.reason !== undefined && pending.command !== undefined && this.config.annotate) {
       this.startAnnotations(pending)
     }
+    this.notifyReviewUpdated(pending)
 
     let outcome: ApprovalOutcome
     try {
       outcome = await next()
     } catch (error: unknown) {
       this.pendingReviews.delete(key)
+      this.notifyReviewRemoved(sessionId, callId)
       throw error
     }
     const settled = this.pendingReviews.get(key) ?? pending
     this.pendingReviews.delete(key)
+    this.notifyReviewRemoved(sessionId, callId)
     if (outcome !== 'rejected') return outcome
 
     const shouldForward = this.config.forwardMode === 'always'
@@ -606,10 +731,12 @@ export class AutoReviewFeedbackRuntime {
       sessionId: pending.sessionId,
     }).then((result) => {
       pending.translation = result
+      this.notifyReviewUpdated(pending)
       return result
     }).catch((): TranslationResult => {
       const failed: TranslationResult = { status: 'failed', reason: 'provider' }
       pending.translation = failed
+      this.notifyReviewUpdated(pending)
       return failed
     })
     pending.translationPromise = promise
@@ -641,10 +768,12 @@ export class AutoReviewFeedbackRuntime {
       sessionId: pending.sessionId,
     }).then((result) => {
       pending.annotations = result
+      this.notifyReviewUpdated(pending)
       return result
     }).catch((): AnnotationResult => {
       const failed: AnnotationResult = { status: 'failed', reason: 'provider' }
       pending.annotations = failed
+      this.notifyReviewUpdated(pending)
       return failed
     })
     pending.annotationsPromise = promise
@@ -721,22 +850,41 @@ export class AutoReviewFeedbackRuntime {
     if (sessionId === undefined || sessionId === '' || callId === undefined || callId === '' || note === undefined || forward === undefined) {
       return errorResponse(400, 'bad-request', 'body must carry string sessionId/callId/note and boolean forward')
     }
-    if (note.length > this.config.noteMaxChars) {
-      return errorResponse(400, 'note-too-long', `note exceeds ${this.config.noteMaxChars} characters`)
-    }
-    if (!this.config.noteEnabled && note.trim() !== '') {
-      return errorResponse(400, 'note-disabled', 'notes are disabled by configuration')
-    }
-    this.rememberLocale(locale)
-    const pending = this.pendingReviews.get(this.pendingKey(sessionId, callId))
-    if (pending === undefined) return errorResponse(404, 'approval-not-pending', 'no pending approval matches this call')
-    if (!pending.isReview && !this.config.noteForNonReviewApprovals) {
-      return errorResponse(404, 'approval-not-pending', 'no pending approval matches this call')
-    }
-    pending.note = note
-    pending.forward = forward
-    pending.noteSubmitted = true
+    const result = this.applyNote({
+      sessionId,
+      callId,
+      note,
+      forward,
+      ...locale === undefined ? {} : { locale },
+    })
+    if (!result.ok) return errorResponse(noteStatus(result.code), result.code, result.message)
     return jsonResponse(200, { ok: true, ...this.config.noteEnabled ? {} : { noteIgnored: true } })
+  }
+
+  /** Validate and stage one note while the approval is still pending. */
+  private applyNote(request: FeedbackSubmitRequest): FeedbackSubmitResult {
+    if (request.note.length > this.config.noteMaxChars) {
+      return {
+        ok: false,
+        code: 'note-too-long',
+        message: `note exceeds ${this.config.noteMaxChars} characters`,
+      }
+    }
+    if (!this.config.noteEnabled && request.note.trim() !== '') {
+      return { ok: false, code: 'note-disabled', message: 'notes are disabled by configuration' }
+    }
+    this.rememberLocale(request.locale)
+    const pending = this.pendingReviews.get(this.pendingKey(request.sessionId, request.callId))
+    if (pending === undefined) {
+      return { ok: false, code: 'approval-not-pending', message: 'no pending approval matches this call' }
+    }
+    if (!pending.isReview && !this.config.noteForNonReviewApprovals) {
+      return { ok: false, code: 'approval-not-pending', message: 'no pending approval matches this call' }
+    }
+    pending.note = request.note
+    pending.forward = request.forward
+    pending.noteSubmitted = true
+    return { ok: true }
   }
 
   private async translationResponse(request: Request): Promise<Response> {
@@ -837,9 +985,9 @@ export class AutoReviewFeedbackRuntime {
     if (sessionId === null || sessionId === '' || callId === null || callId === '') {
       return errorResponse(400, 'bad-request', 'sessionId and callId are required')
     }
-    const record = this.deliveryStatus.get(this.deliveryMapKey(sessionId, callId))
-    if (record === undefined) return errorResponse(404, 'delivery-not-found', 'no delivery recorded for this call')
-    return jsonResponse(200, { state: record.state })
+    const state = this.deliveryStateFor(sessionId, callId)
+    if (state === undefined) return errorResponse(404, 'delivery-not-found', 'no delivery recorded for this call')
+    return jsonResponse(200, { state })
   }
 
   private recordDelivery(sessionId: string, callId: string | undefined, state: DeliveryState): void {
@@ -873,9 +1021,13 @@ export class AutoReviewFeedbackRuntime {
 
   private prune(): void {
     const cutoff = Date.now() - PENDING_TTL_MS
+    const removed: Array<{ readonly sessionId: string; readonly callId: string }> = []
     for (const [key, pending] of this.pendingReviews) {
-      if (pending.at < cutoff) this.pendingReviews.delete(key)
+      if (pending.at >= cutoff) continue
+      this.pendingReviews.delete(key)
+      removed.push({ sessionId: pending.sessionId, callId: pending.callId })
     }
+    for (const pending of removed) this.notifyReviewRemoved(pending.sessionId, pending.callId)
     for (const [key, pending] of this.pendingEnrichments) {
       if (pending.at >= cutoff) continue
       this.pendingEnrichments.delete(key)
