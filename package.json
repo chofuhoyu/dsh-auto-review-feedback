@@ -1,7 +1,7 @@
 {
   "name": "dsh-auto-review-feedback",
-  "version": "0.5.4",
-  "description": "Return Auto review rejection reasons (and the user's note) to the working DeepSeek Harness agent.",
+  "version": "0.6.0",
+  "description": "Inspect Auto review denials with a lossless shell command view, anchored reviewer annotations, notes, and structured feedback.",
   "keywords": [
     "dsh",
     "deepseek-harness",
@@ -41,7 +41,8 @@
     "README.en.md",
     "LICENSE",
     "CHANGELOG.md",
-    "docs/card-preview.svg"
+    "docs/card-preview.png",
+    "docs/card-inspector-window.png"
   ],
   "dsh": {
     "bundle": {

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 — 2026-12-24
+
+- Replaced the plain command preview in the Auto review card with an interactive, lossless shell inspector. Commands are syntax-colored, numbered per original physical line, and soft-wrapped only at display boundaries: connectors (`&&`, `||`, `|`, `;`) stay at the end of the visual row, oversized single tokens break internally, and every command fits without horizontal scrolling. Original newlines, whitespace, quotes, backslashes, and heredoc bodies are never rewritten; copy and the raw view keep the exact original.
+- Added a plugin-side annotation pass for denied shell commands: the reviewer reason and original command are sent to a separate LLM call that may only locate and explain the existing concerns. Quotes are validated for a unique verbatim match in the original command and converted to source offsets; missing, ambiguous, overlapping, or malformed candidates are dropped. No DSH upstream change is required.
+- Added the command inspector UI: highlight and pin spans, a synchronized annotation rail, hover previews that keep the clicked connector in place, click-to-pin with animated connector and scroll positioning, an entry animation with a scan beam and skeleton rail, collapsible “focus issues” rows, original-command view, copy-original, pager controls, and `prefers-reduced-motion` handling.
+- Added a full-window inspector: the default card still stays within half the conversation viewport, while “Expand inspector” opens the whole card as a floating window over the session. Restore, `Esc`, and backdrop clicks return to the inline card with the pinned annotation, scroll position, and note draft preserved.
+- Forwarded annotations as a structured JSON block (`version`, `start`, `end`, `quote`, `title`, `note`) in the rejected tool result alongside the existing note and reviewer-reason sections. Added `annotate`, `annotationModel`, `annotationTimeoutMs`, and `maxAnnotations` configuration with new public-config fields and the `annotations` client route.
+- Preserved reviewer-reason translation/original toggling, the note composer, shortcut chords, approve/reject semantics, and fallback cards for non-shell tools. Added localized copy, new tests for shell tokenization/wrapping, annotation validation, host integration, and interactive card behavior.
+
 ## 0.5.4 — 2026-12-24
 
 - Reworked the approval card's vertical layout so the reviewer reason and note input stay reachable without letting a long command push them out of view. The whole card footprint, including its warning strip, action row, and spacing, is now capped at half the measured conversation scrollport instead of the fixed `336px` body limit; the cap updates when that viewport changes.
