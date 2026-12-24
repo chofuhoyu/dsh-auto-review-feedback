@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.1 — 2026-12-25
+
+- Added the versioned `autoReviewFeedback` Host service (`protocol: 1`) for sibling plugins: `describe`, `submit`, `delivery`, `subscribe`, and `cardAsset`. Snapshots expose the original and parsed reviewer reason, `displayReason`, the pending shell command, translation and annotation results, and the full public configuration, including `loading` states while translation or annotations are in flight.
+- The service stages notes through the same validation as the browser endpoint and publishes snapshot updates/removals, so another plugin can render or forward a pending review without duplicating parsing, translation, or note semantics.
+- `cardAsset()` returns this plugin's built browser bundle with its SHA-256, allowing a remote renderer to execute the same approval card and follow future plugin releases.
+- Added integration coverage for the service snapshot, live updates, note staging, delivery state, and client-bundle access.
+
 ## 0.6.0 — 2026-12-24
 
 - Replaced the plain command preview in the Auto review card with an interactive, lossless shell inspector. Commands are syntax-colored, numbered per original physical line, and soft-wrapped only at display boundaries: connectors (`&&`, `||`, `|`, `;`) stay at the end of the visual row, oversized single tokens break internally, and every command fits without horizontal scrolling. Original newlines, whitespace, quotes, backslashes, and heredoc bodies are never rewritten; copy and the raw view keep the exact original.
