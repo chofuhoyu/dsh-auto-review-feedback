@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.4 — 2026-12-24
+
+- Reworked the approval card's vertical layout so the reviewer reason and note input stay reachable without letting a long command push them out of view. The whole card footprint, including its warning strip, action row, and spacing, is now capped at half the measured conversation scrollport instead of the fixed `336px` body limit; the cap updates when that viewport changes.
+- Commands are shown in full when they fit on one rendered line. Multiline or overflowing commands start as a one-line preview and expand to the complete wrapped command in an independently bounded scrolling area; expanding never hides the three-row note field or the approval actions.
+- Reviewer reasons are measured against their actual rendered lines: up to three lines display in full without a disclosure button, while longer text starts at three lines and expands in its own scroll region. The note textarea is fixed at three rows and no longer user-resizable, and the reason no longer has the fixed `220px` cap that wasted the extra card height.
+- Moved the note character counter onto the label row and replaced the always-visible translation privacy sentence with a focusable information icon beside the reviewer label, keeping the privacy text available through its tooltip and accessible name. The status strip, title, tool metadata, action row, and button hierarchy are unchanged.
+
 ## 0.5.3 — 2026-12-21
 
 - Replaced the approval card's plain `Enter` / `Esc` shortcuts with platform chords: `Ctrl+Enter` allows once and `Alt+Enter` rejects on Windows and Linux, while `Cmd+Enter` allows once and `Option+Enter` rejects on macOS. Rejecting via the chord still sends the note or reviewer reason when the reject button would send feedback and otherwise rejects without forwarding. Plain `Enter` and `Esc` no longer answer an approval from the page, so ordinary chat input cannot accidentally approve a denied call.
