@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.3 — 2026-12-25
+
+- Aligned the review card with the 0.6.2 demo: the compact card now uses the amber “全屏检查” button and command row, and the full-screen inspector uses the demo window header, reason card, annotation rail with quoted fragments, note panel, and footer. Removed the stage footer, pager, connector lines, and decorative icons that the demo does not show.
+- Moved the shell code panel onto the demo palette, including `#101217` in dark themes, and matched the demo line height and annotation mark geometry so highlights no longer sit inside a shallow inset.
+- Kept the full-screen surface inside an explicit host (`[data-arf-overlay-host]`, or the conversation column) and read DSH's shared window safe areas to clear the macOS traffic lights and the Windows caption row; mobile payloads also honor `safe-area-inset-*`.
+- The note textarea uses two rows and the reason disclosure now reads “展开” / “收起”.
+
 ## 0.6.2 — 2026-12-25
 
 - Reworked the inline review card into a compact card with the command preview, reviewer reason, note, and decisions; the full-screen inspector now opens inside the conversation area instead of as a floating window over the whole session. The full-screen reason comes first and starts expanded, and mobile compact cards put the reason before the command.
