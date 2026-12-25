@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.4 — 2026-12-25
+
+- Added the `translation(sessionId, callId, locale?)` Host service method so sibling plugins can await a pending review's translation in their own locale, and exported `TranslationView` with it.
+- Documented the method and extended host integration coverage.
+
 ## 0.6.3 — 2026-12-25
 
 - Aligned the review card with the 0.6.2 demo: the compact card now uses the amber “全屏检查” button and command row, and the full-screen inspector uses the demo window header, reason card, annotation rail with quoted fragments, note panel, and footer. Removed the stage footer, pager, connector lines, and decorative icons that the demo does not show.
