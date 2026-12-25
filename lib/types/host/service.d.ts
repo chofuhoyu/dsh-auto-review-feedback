@@ -1,5 +1,5 @@
 /** Versioned host service consumed by sibling plugins such as dsh-bark. */
-import type { DeliveryState, FeedbackSubmitRequest, FeedbackSubmitResult, ReviewAnnotationView, ReviewCardAsset, ReviewServiceEvent, ReviewSnapshot } from '../shared/types.js';
+import type { DeliveryState, FeedbackSubmitRequest, FeedbackSubmitResult, ReviewAnnotationView, ReviewCardAsset, ReviewServiceEvent, ReviewSnapshot, TranslationView } from '../shared/types.js';
 /** Service name registered on the Cordis context. */
 export declare const AUTO_REVIEW_FEEDBACK_SERVICE = "autoReviewFeedback";
 /**
@@ -17,6 +17,11 @@ export interface AutoReviewFeedbackService {
      * so annotation work stays lazy until it is actually needed.
      */
     annotations(sessionId: string, callId: string, locale?: string): Promise<ReviewAnnotationView | undefined>;
+    /**
+     * Start or await the translation of a pending review, optionally for a
+     * sibling consumer's locale. Returns undefined when the review is not pending.
+     */
+    translation(sessionId: string, callId: string, locale?: string): Promise<TranslationView | undefined>;
     /** Validate and stage a note/forward decision on one pending approval. */
     submit(request: FeedbackSubmitRequest): Promise<FeedbackSubmitResult>;
     /** Delivery state recorded for one rejected call. */

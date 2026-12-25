@@ -191,11 +191,12 @@ The plugin registers an `autoReviewFeedback` Host service (`protocol: 1`) so sib
 
 - `describe(sessionId, callId)` returns the current snapshot: raw approval text, `displayReason`, the parsed reviewer reason, the pending shell command, translation and annotation results, and the complete public configuration. Annotations report `skipped` until requested, then `loading` or the final result.
 - `annotations(sessionId, callId, locale?)` starts or awaits the annotation view on demand; remote renderers call it when the full-screen inspector opens instead of paying for an annotation call as soon as the approval appears.
+- `translation(sessionId, callId, locale?)` starts or awaits the pending review's translation and returns the same `TranslationView` as the card; `dsh-bark` uses it before sending a review push so the push carries the translation in the push language, and omitting `locale` follows the current UI language.
 - `submit({ sessionId, callId, note, forward, locale })` applies the same validation as `POST /api/auto-review-feedback/note` and stages the note and forward choice before the approval settles.
 - `delivery(sessionId, callId)` reports the post-rejection delivery state; `subscribe(listener)` publishes updates when a snapshot is created, translation or annotations become ready, or the pending approval disappears.
 - `cardAsset()` returns this plugin's built `lib/client.js` and its SHA-256. A remote renderer can execute the same browser bundle, so card copy, the shell inspector, annotations, notes, and forwarding choices follow plugin updates instead of being duplicated.
 
-`dsh-bark` forwards the snapshot and client bundle to its relay, whose session page executes the same card. When this plugin is absent, older, or the bundle is unavailable, the relay keeps its plain approval card; the approval itself is unaffected.
+`dsh-bark` uses this service so Bark pushes carry the same translation, and forwards the snapshot and client bundle to its relay, whose session page executes the same card. When this plugin is absent, older, translation fails, or the bundle is unavailable, Bark pushes fall back to the reviewer's original text and the relay keeps its plain approval card; the approval itself is unaffected.
 
 ## Degradation
 

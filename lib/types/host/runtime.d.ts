@@ -45,6 +45,8 @@ export declare class AutoReviewFeedbackRuntime {
     private describeReview;
     /** Start or await annotations for a sibling-plugin renderer. */
     private annotationsForReview;
+    /** Start or await translation for a sibling-plugin push. */
+    private translationForReview;
     /** Stage feedback through the same validation used by the browser route. */
     private submitFeedback;
     private deliveryStateFor;

@@ -187,6 +187,7 @@ export class AutoReviewFeedbackRuntime {
       protocol: 1,
       describe: (sessionId, callId) => this.describeReview(sessionId, callId),
       annotations: (sessionId, callId, locale) => this.annotationsForReview(sessionId, callId, locale),
+      translation: (sessionId, callId, locale) => this.translationForReview(sessionId, callId, locale),
       submit: request => this.submitFeedback(request),
       delivery: (sessionId, callId) => this.deliveryStateFor(sessionId, callId),
       subscribe: (listener) => {
@@ -243,6 +244,18 @@ export class AutoReviewFeedbackRuntime {
     if (pending === undefined) return undefined
     const target = resolveTargetLanguage(this.config, locale ?? this.clientLocale)
     return this.annotationsFor(pending, target)
+  }
+
+  /** Start or await translation for a sibling-plugin push. */
+  private async translationForReview(
+    sessionId: string,
+    callId: string,
+    locale?: string,
+  ): Promise<TranslationView | undefined> {
+    const pending = this.pendingReviews.get(this.pendingKey(sessionId, callId))
+    if (pending === undefined) return undefined
+    const target = resolveTargetLanguage(this.config, locale ?? this.clientLocale)
+    return this.translationFor(pending, target)
   }
 
   /** Stage feedback through the same validation used by the browser route. */
