@@ -479,26 +479,26 @@ describe('auto review feedback panel interactions', () => {
     renderPanel()
     const meter = document.querySelector('.arf-reason-measure')
     if (meter === null) throw new Error('reviewer reason meter is missing')
-    expect(screen.queryByRole('button', { name: 'Show full review' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
 
     mockReasonHeight(meter, 60)
-    expect(screen.queryByRole('button', { name: 'Show full review' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
     expect(visibleReason().classList.contains('arf-reason-text--clamped')).toBe(false)
 
     mockReasonHeight(meter, 80)
-    const expand = screen.getByRole('button', { name: 'Show full review' })
+    const expand = screen.getByRole('button', { name: 'Show more' })
     expect(expand.getAttribute('aria-expanded')).toBe('false')
     expect(expand.getAttribute('aria-controls')).toBe(visibleReason().id)
     expect(visibleReason().classList.contains('arf-reason-text--clamped')).toBe(true)
 
     fireEvent.click(expand)
-    const collapse = screen.getByRole('button', { name: 'Collapse review' })
+    const collapse = screen.getByRole('button', { name: 'Show less' })
     expect(collapse.getAttribute('aria-expanded')).toBe('true')
     expect(visibleReason().classList.contains('arf-reason-text--clamped')).toBe(false)
     expect(visibleReason().textContent).toBe('irreversible delete of build/')
 
     fireEvent.click(collapse)
-    expect(screen.getByRole('button', { name: 'Show full review' }).getAttribute('aria-expanded')).toBe('false')
+    expect(screen.getByRole('button', { name: 'Show more' }).getAttribute('aria-expanded')).toBe('false')
     expect(visibleReason().classList.contains('arf-reason-text--clamped')).toBe(true)
   })
 

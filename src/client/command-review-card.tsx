@@ -44,14 +44,6 @@ interface SubmitError {
   readonly message: string
 }
 
-interface LinkGeometry {
-  readonly d: string
-  readonly x1: number
-  readonly y1: number
-  readonly x2: number
-  readonly y2: number
-}
-
 interface RowPiece {
   readonly start: number
   readonly end: number
@@ -60,7 +52,7 @@ interface RowPiece {
 }
 
 const EMPTY_ANNOTATIONS: readonly ReviewAnnotation[] = []
-const REASON_LINE_LIMIT = 2
+const REASON_LINE_LIMIT = 3
 const FALLBACK_WIDTH = 560
 const CODE_GUTTER_WIDTH = 44
 const CODE_RIGHT_PADDING = 10
@@ -240,28 +232,12 @@ function FocusIcon(): ReactNode {
   return <svg className="arf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9V6a2 2 0 0 1 2-2h3"/><path d="M20 9V6a2 2 0 0 0-2-2h-3"/><path d="M4 15v3a2 2 0 0 0 2 2h3"/><path d="M20 15v3a2 2 0 0 1-2 2h-3"/><circle cx="12" cy="12" r="2.2"/></svg>
 }
 
-function RawIcon(): ReactNode {
-  return <svg className="arf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m13.5 5-3 14"/></svg>
+function FullscreenIcon(): ReactNode {
+  return <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M21 16v5h-5" /></svg>
 }
 
-function CopyIcon(): ReactNode {
-  return <svg className="arf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-}
-
-function ChatIcon(): ReactNode {
-  return <svg className="arf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.4 9 9 0 0 1-3.5-.7L4 21l1.5-4.3a8 8 0 0 1-1-4A8.4 8.4 0 0 1 12.5 4 8.4 8.4 0 0 1 21 11.5Z"/><path d="M8.5 11.5h.01"/><path d="M12.5 11.5h.01"/><path d="M16.5 11.5h.01"/></svg>
-}
-
-function VerdictIcon(): ReactNode {
-  return <svg className="arf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9.5 8.5a3.3 3.3 0 0 1 5.5 2.4c0 2.1-2 2.5-3 3.5"/><path d="M12 18.5h.01"/><path d="M12 3 4.5 6v5.6c0 4.5 3.1 8.1 7.5 9.4 4.4-1.3 7.5-4.9 7.5-9.4V6L12 3Z"/></svg>
-}
-
-function CountIcon(): ReactNode {
-  return <svg className="arf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
-}
-
-function ChevronIcon({ direction }: { readonly direction: 'up' | 'down' }): ReactNode {
-  return <svg className="arf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={direction === 'up' ? 'm18 15-6-6-6 6' : 'm6 9 6 6 6-6'} /></svg>
+function ExitFullscreenIcon(): ReactNode {
+  return <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 3 3 9M15 21l6-6M21 9l-6-6M3 15l6 6" /></svg>
 }
 
 function ShortcutHint({ hint }: { readonly hint: ApprovalShortcutHint }): ReactNode {
@@ -304,19 +280,23 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
   const [expanded, setExpanded] = useState(false)
   const [explainOperators, setExplainOperators] = useState(false)
   const [operatorHint, setOperatorHint] = useState<{ readonly text: string; readonly left: number; readonly top: number; readonly below: boolean } | null>(null)
-  const [overlayRect, setOverlayRect] = useState<{ readonly left: number; readonly top: number; readonly width: number; readonly height: number } | null>(null)
-  const [link, setLink] = useState<LinkGeometry | null>(null)
+  const [overlayRect, setOverlayRect] = useState<{
+    readonly left: number
+    readonly top: number
+    readonly width: number
+    readonly height: number
+    readonly insetLeft: number
+    readonly insetTop: number
+  } | null>(null)
   const [aborted, setAborted] = useState(approval.signal?.aborted === true)
   const [settled, setSettled] = useState(!approval.answerable)
   const root = useRef<HTMLDivElement | null>(null)
   const inspectorRef = useRef<HTMLDivElement | null>(null)
-  const stageRef = useRef<HTMLDivElement | null>(null)
   const viewportRef = useRef<HTMLDivElement | null>(null)
   const reasonMeter = useRef<HTMLDivElement | null>(null)
   const reasonId = useId()
   const composing = useRef(false)
   const compositionEnded = useRef(false)
-  const updateLinkRef = useRef<() => void>(() => {})
   const annotationId = useId()
   const prefersReducedMotion = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
     ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -332,7 +312,6 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
   const noteTooLong = note.length > config.noteMaxChars
   const editable = busy === null && !aborted && !settled && approval.answerable
   const annotating = annotationsState.status === 'loading' || annotationsState.status === 'idle'
-  const lineCount = layout.length
 
   useClientLayoutEffect(() => {
     const element = root.current
@@ -481,26 +460,45 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
       setOverlayRect(null)
       return
     }
+    const resolveHost = (): HTMLElement | null => {
+      const element = root.current
+      if (element === null) return null
+      const explicit = element.closest<HTMLElement>('[data-arf-overlay-host]')
+      if (explicit !== null) return explicit
+      return element.closest<HTMLElement>('[data-conversation-scroll]')?.parentElement ?? null
+    }
     const update = (): void => {
-      const scrollport = root.current?.closest<HTMLElement>('[data-conversation-scroll]')
-      const container = scrollport?.parentElement
-      if (container === null || container === undefined) {
-        setOverlayRect(null)
-        return
-      }
+      const container = resolveHost()
+      if (container === null) { setOverlayRect(null); return }
       const rect = container.getBoundingClientRect()
       if (rect.width <= 0 || rect.height <= 0) {
         setOverlayRect(null)
         return
       }
-      setOverlayRect({ left: rect.left, top: rect.top, width: rect.width, height: rect.height })
+      // Keep the full-screen surface under the window chrome while its text
+      // clears the macOS traffic-light band and the Windows caption row.
+      const computed = root.current === null ? null : window.getComputedStyle(root.current)
+      const readInset = (name: string): number => {
+        const value = computed === null ? Number.NaN : Number.parseFloat(computed.getPropertyValue(name))
+        return Number.isFinite(value) && value > 0 ? value : 0
+      }
+      const sharedLeft = readInset('--dsh-frame-leading-clearance')
+      const sharedTop = readInset('--dsh-frame-chrome-top')
+      setOverlayRect({
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+        insetLeft: Math.max(0, sharedLeft - rect.left),
+        insetTop: Math.max(0, sharedTop - rect.top),
+      })
     }
     update()
     window.addEventListener('resize', update)
     if (typeof ResizeObserver === 'undefined') return () => { window.removeEventListener('resize', update) }
     const observer = new ResizeObserver(update)
-    const container = root.current?.closest<HTMLElement>('[data-conversation-scroll]')?.parentElement
-    if (container !== null && container !== undefined) observer.observe(container)
+    const host = resolveHost()
+    if (host !== null) observer.observe(host)
     return () => {
       observer.disconnect()
       window.removeEventListener('resize', update)
@@ -712,80 +710,6 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
     else bucket.push(index)
   })
 
-  const updateLink = (): void => {
-    if (annotationCount === 0 || rawMode || !annotationEnabled) {
-      setLink(previous => previous === null ? previous : null)
-      return
-    }
-    const host = inspectorRef.current
-    const stageElement = stageRef.current
-    const viewportElement = viewportRef.current
-    if (host === null || stageElement === null || viewportElement === null) {
-      setLink(previous => previous === null ? previous : null)
-      return
-    }
-    const pin = host.querySelector<HTMLElement>(`[data-arf-pin="${pinnedIndex}"]`)
-    const noteCard = host.querySelector<HTMLElement>(`[data-arf-note-card="${pinnedIndex}"]`)
-    if (pin === null || noteCard === null) {
-      setLink(previous => previous === null ? previous : null)
-      return
-    }
-    const hostRect = host.getBoundingClientRect()
-    const stageRect = stageElement.getBoundingClientRect()
-    const viewRect = viewportElement.getBoundingClientRect()
-    const pinRect = pin.getBoundingClientRect()
-    const noteRect = noteCard.getBoundingClientRect()
-    if (
-      pinRect.bottom < viewRect.top
-      || pinRect.top > viewRect.bottom
-      || noteRect.top > hostRect.bottom
-      || noteRect.bottom < hostRect.top
-    ) {
-      setLink(previous => previous === null ? previous : null)
-      return
-    }
-    const startX = stageRect.right - hostRect.left - 1
-    const startY = Math.max(viewRect.top + 4, Math.min(viewRect.bottom - 4, pinRect.top + pinRect.height / 2)) - hostRect.top
-    const endX = noteRect.left - hostRect.left + 1
-    const endY = noteRect.top - hostRect.top + 26
-    const bend = Math.max(18, (endX - startX) * 0.46)
-    const d = `M ${startX} ${startY} C ${startX + bend} ${startY}, ${endX - bend} ${endY}, ${endX} ${endY}`
-    setLink(previous => previous !== null && previous.d === d ? previous : { d, x1: startX, y1: startY, x2: endX, y2: endY })
-  }
-  updateLinkRef.current = updateLink
-
-  useEffect(() => {
-    if (typeof requestAnimationFrame === 'undefined') {
-      updateLinkRef.current()
-      return
-    }
-    const frame = requestAnimationFrame(() => { updateLinkRef.current() })
-    return () => { cancelAnimationFrame(frame) }
-  })
-
-  useEffect(() => {
-    const host = inspectorRef.current
-    const viewportElement = viewportRef.current
-    if (host === null || viewportElement === null) return
-    const update = (): void => { updateLinkRef.current() }
-    viewportElement.addEventListener('scroll', update, { passive: true })
-    host.addEventListener('transitionend', update)
-    let observer: ResizeObserver | undefined
-    if (typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(update)
-      observer.observe(host)
-      observer.observe(viewportElement)
-    } else {
-      window.addEventListener('resize', update)
-    }
-    return () => {
-      viewportElement.removeEventListener('scroll', update)
-      host.removeEventListener('transitionend', update)
-      observer?.disconnect()
-      window.removeEventListener('resize', update)
-    }
-  }, [expanded, annotationEnabled, rawMode])
-
   const allowHint = approvalShortcutHint('allow')
   const rejectHint = approvalShortcutHint('reject')
   const rejectLabel = busy === 'reject'
@@ -979,19 +903,22 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
     return (
       <aside className="arf-rail" aria-label={t('review.annotations')}>
         <div className="arf-rail-head">
-          <span className="arf-rail-head-icon"><ChatIcon /></span>
           <span>{t('review.annotations')}</span>
-          {annotationsState.status === 'ok' ? <span className="arf-rail-count">{annotationCount}</span> : null}
-          <span className="arf-rail-hint">{t('review.sortedByPosition')}</span>
+          <span className="arf-rail-count">{annotating ? '…' : annotationCount}</span>
+          <span className="arf-rail-hint">{annotating ? t('review.annotating') : t('review.sortedByPosition')}</span>
         </div>
         <div className="arf-rail-list">
           {annotating
             ? (
               <div className="arf-rail-skeleton" aria-hidden="true">
-                <div className="arf-skeleton-caption"><span className="arf-skeleton-spinner" />{t('review.annotating')}</div>
-                <div className="arf-skeleton-card"><i /><i /><i /></div>
-                <div className="arf-skeleton-card"><i /><i /><i /></div>
-                <div className="arf-skeleton-card"><i /><i /><i /></div>
+                {[0, 1].map(index => (
+                  <div key={index} className="arf-skeleton-card">
+                    <i className="arf-skeleton-pill" />
+                    <i className="arf-skeleton-line arf-skeleton-line--72" />
+                    <i className="arf-skeleton-line arf-skeleton-line--90" />
+                    <i className="arf-skeleton-line arf-skeleton-line--58" />
+                  </div>
+                ))}
               </div>
             )
             : annotationsState.status === 'failed'
@@ -1020,9 +947,9 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
                         <span className="arf-note-num">{index + 1}</span>
                         <span className="arf-note-kind">{annotation.title}</span>
                         <span className="arf-note-loc">{`L${lineNumberAtOffset(props.command, annotation.start)}`}</span>
-                        <span className="arf-note-go" aria-hidden="true">{t('review.clickToLocate')}</span>
                       </span>
                       <span className="arf-note-body">{renderInlineCode(annotation.note)}</span>
+                      <span className="arf-note-quote">{annotation.quote}</span>
                     </button>
                   )
                 })}
@@ -1032,8 +959,10 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
   }
 
   const renderReason = (): ReactNode => (
-    <section className="arf-verdict arf-verdict--card" aria-label={t('reviewerReason')}>
-      <span className="arf-verdict-icon"><VerdictIcon /></span>
+    <section
+      className={`arf-verdict arf-verdict--card${reasonOverflow ? ' arf-verdict--overflow' : ''}${reasonExpanded ? ' arf-verdict--expanded' : ''}`}
+      aria-label={t('reviewerReason')}
+    >
       <div className="arf-verdict-main">
         <div className="arf-verdict-head">
           <span className="arf-verdict-label">{t('reviewerReason')}</span>
@@ -1062,7 +991,7 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
               : null}
           </div>
         </div>
-        <div className={`arf-verdict-reason${reasonOverflow ? ' arf-verdict-reason--overflow' : ''}`}>
+        <div className="arf-verdict-reason">
           <div
             id={reasonId}
             ref={reasonMeter}
@@ -1078,19 +1007,20 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
           >
             {displayedReason}
           </div>
-          {reasonOverflow && !reasonExpanded ? <div className="arf-verdict-fade" aria-hidden="true" /> : null}
         </div>
         {reasonOverflow
           ? (
-            <button
-              type="button"
-              className="arf-verdict-more"
-              aria-expanded={reasonExpanded}
-              aria-controls={reasonId}
-              onClick={() => { setReasonExpanded(value => !value) }}
-            >
-              {reasonExpanded ? t('collapseReviewer') : t('expandReviewer')}
-            </button>
+            <div className="arf-verdict-foot">
+              <button
+                type="button"
+                className="arf-verdict-more"
+                aria-expanded={reasonExpanded}
+                aria-controls={reasonId}
+                onClick={() => { setReasonExpanded(value => !value) }}
+              >
+                {reasonExpanded ? t('collapseReviewer') : t('expandReviewer')}
+              </button>
+            </div>
           )
           : null}
       </div>
@@ -1111,7 +1041,7 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
             value={note}
             placeholder={t('notePlaceholder')}
             disabled={!editable}
-            rows={3}
+            rows={2}
             onChange={(event) => { setNote(event.target.value) }}
           />
           {noteTooLong
@@ -1201,29 +1131,34 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
       className={`arf-card arf-card--review${inOverlay ? ' arf-card--window' : ''}`}
       data-arf-card={inOverlay ? 'window' : 'inline'}
     >
-      <div className="arf-strip">
-        <span className="arf-dot" aria-hidden="true" />
-        <span>{busy === null ? t('waiting') : t('submitting')}</span>
-        <span className="arf-strip-sub">{t('title.review')}</span>
-        {inOverlay
-          ? (
-            <button type="button" className="arf-window-exit" onClick={collapseWindow}>
-              {t('review.exitFullscreen')}
-            </button>
-          )
-          : null}
-      </div>
-      <div className="arf-body arf-body--review" role="group" aria-label={t('dialog.aria')} tabIndex={0}>
+      {inOverlay
+        ? (
+          <header className="arf-window-header">
+            <div>
+              <div className="arf-window-kicker">
+                <span className="arf-dot" aria-hidden="true" />
+                {busy === null ? t('waiting') : t('submitting')}
+              </div>
+              <h2 className="arf-window-title">{t('review.title')}</h2>
+              <p className="arf-window-subtitle">{t('title.review')}</p>
+            </div>
+            <div className="arf-window-actions">
+              <button type="button" className="arf-window-exit" onClick={collapseWindow}>
+                <ExitFullscreenIcon />
+                <span>{t('review.exitFullscreen')}</span>
+              </button>
+            </div>
+          </header>
+        )
+        : null}
+      <div
+        className={`arf-body arf-body--review${inOverlay ? ' arf-window-body' : ''}`}
+        role="group"
+        aria-label={t('dialog.aria')}
+        tabIndex={0}
+      >
         {inOverlay && (annotating || translation.status === 'loading')
           ? <div className="arf-window-loading" role="progressbar" aria-label={t('review.annotating')} />
-          : null}
-        {inOverlay
-          ? (
-            <div className="arf-review-heading">
-              <span className="arf-review-eyebrow">{t('review.eyebrow')}</span>
-              <span className="arf-review-title">{t('review.title')}</span>
-            </div>
-          )
           : null}
         {renderReason()}
 
@@ -1235,35 +1170,31 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
           data-arf-pinned={String(pinnedIndex)}
           data-arf-hover={hover === null ? '' : String(hover)}
         >
-          <div className="arf-stage" ref={stageRef}>
+          <div className="arf-stage">
             <div className="arf-stage-bar">
-              <div className="arf-stage-title">
-                <span className="arf-stage-glyph" aria-hidden="true"><i /><i /><i /></span>
-                <span>{t('review.commandHeading')}</span>
-                <span className="arf-stage-meta">{`${approval.toolName} · ${t('review.lines', { count: String(lineCount) })}`}</span>
-              </div>
+              <span className="arf-panel-label">{t('review.commandHeading')}</span>
+              <button
+                type="button"
+                role="switch"
+                className="arf-explain-toggle"
+                aria-checked={explainOperators}
+                title={t('review.explainSeparators')}
+                onClick={() => { setExplainOperators(value => !value) }}
+              >
+                <span className="arf-switch" aria-hidden="true"><i /></span>
+                <span>{t('review.explainSeparators')}</span>
+              </button>
               <div className="arf-stage-tools">
                 <button
                   type="button"
-                  role="switch"
-                  className="arf-explain-toggle"
-                  aria-checked={explainOperators}
-                  title={t('review.explainSeparators')}
-                  onClick={() => { setExplainOperators(value => !value) }}
-                >
-                  <span className="arf-switch" aria-hidden="true"><i /></span>
-                  <span>{t('review.explainSeparators')}</span>
-                </button>
-                <button
-                  type="button"
-                  className="arf-toolbtn"
+                  className="arf-toolbtn arf-toolbtn--icon"
                   aria-pressed={focusMode}
+                  aria-label={focusMode ? t('review.showAll') : t('review.focus')}
                   disabled={annotationCount === 0}
                   title={t('review.focusTitle')}
                   onClick={() => { setFocusMode(value => !value) }}
                 >
                   <FocusIcon />
-                  <span className="arf-toolbtn-label">{focusMode ? t('review.showAll') : t('review.focus')}</span>
                 </button>
                 <button
                   type="button"
@@ -1272,12 +1203,11 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
                   title={t('review.rawTitle')}
                   onClick={() => { setRawMode(value => !value) }}
                 >
-                  <RawIcon />
-                  <span className="arf-toolbtn-label">{rawMode ? t('review.formatted') : t('review.raw')}</span>
+                  <span>{rawMode ? t('review.formatted') : t('review.rawAction')}</span>
                 </button>
                 <button
                   type="button"
-                  className="arf-toolbtn arf-toolbtn--icon"
+                  className="arf-toolbtn"
                   title={t('review.copy')}
                   aria-label={t('review.copy')}
                   onClick={() => {
@@ -1293,14 +1223,14 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
                     })
                   }}
                 >
-                  <CopyIcon />
+                  <span>{t('review.copyAction')}</span>
                 </button>
               </div>
             </div>
             <div
               className="arf-code-viewport"
               ref={viewportRef}
-              onScroll={() => { setOperatorHint(null); updateLinkRef.current() }}
+              onScroll={() => { setOperatorHint(null) }}
             >
               {rawMode
                 ? <pre className="arf-raw-code" aria-label={t('review.raw')}>{props.command}</pre>
@@ -1310,63 +1240,8 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
                   </div>
                 )}
             </div>
-            <div className="arf-stage-foot">
-              <div className="arf-annotation-summary">
-                {annotating
-                  ? <span className="arf-annotating">{t('review.annotating')}</span>
-                  : annotationsState.status === 'ok' && annotationCount > 0
-                    ? (
-                      <>
-                        <CountIcon />
-                        <span>{t('review.annotationsCount', { count: String(annotationCount) })}</span>
-                        {annotationsState.status === 'ok' ? <span className="arf-stage-hint">{t('review.clickToLocateHint')}</span> : null}
-                      </>
-                    )
-                    : <span className="arf-stage-hint">{t('review.annotationsInlineHint')}</span>}
-              </div>
-              {annotationCount > 0
-                ? (
-                  <div className="arf-pager" aria-label={t('review.pagerAria')}>
-                    <button
-                      type="button"
-                      className="arf-pager-btn"
-                      aria-label={t('review.prev')}
-                      title={t('review.prev')}
-                      onClick={() => { selectAnnotation(pinnedIndex - 1) }}
-                    >
-                      <ChevronIcon direction="up" />
-                    </button>
-                    <span>{`${pinnedIndex + 1} / ${annotationCount}`}</span>
-                    <button
-                      type="button"
-                      className="arf-pager-btn"
-                      aria-label={t('review.next')}
-                      title={t('review.next')}
-                      onClick={() => { selectAnnotation(pinnedIndex + 1) }}
-                    >
-                      <ChevronIcon direction="down" />
-                    </button>
-                  </div>
-                )
-                : null}
-            </div>
           </div>
           {renderAnnotationsRail()}
-          {annotationEnabled
-            ? (
-              <svg className={`arf-links${link !== null ? ' arf-links--visible' : ''}`} aria-hidden="true">
-                {link !== null
-                  ? (
-                    <>
-                      <path className="arf-link-path" d={link.d} />
-                      <circle className="arf-link-port" cx={link.x1} cy={link.y1} r="3.5" />
-                      <circle className="arf-link-dot" cx={link.x2} cy={link.y2} r="3" />
-                    </>
-                  )
-                  : null}
-              </svg>
-            )
-            : null}
         </section>
 
         {renderNote()}
@@ -1381,7 +1256,8 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
       <div className="arf-strip">
         <span className="arf-dot" aria-hidden="true" />
         <span>{busy === null ? t('waiting') : t('submitting')}</span>
-        <span className="arf-strip-sub">{t('title.review')}</span>
+        <span className="arf-strip-sep" aria-hidden="true">|</span>
+        <span className="arf-strip-title">{t('title.review')}</span>
       </div>
       <div className="arf-body arf-body--review arf-body--compact" role="group" aria-label={t('dialog.aria')} tabIndex={0}>
         <div className="arf-compact-command">
@@ -1389,18 +1265,19 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
           <code className="arf-compact-command-code" title={props.command}>{props.command}</code>
           <button
             type="button"
-            className="arf-compact-expand"
+            className="arf-inspect-btn"
             data-arf-expand=""
             aria-expanded={expanded}
             onClick={() => { setExpanded(true) }}
           >
+            <FullscreenIcon />
             <span>{t('review.expandInline')}</span>
           </button>
         </div>
         {renderReason()}
-        {renderNote()}
         {renderProblem()}
       </div>
+      {renderNote()}
       {renderActionRow(true)}
     </div>
   )
@@ -1408,7 +1285,7 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
   return (
     <div
       ref={root}
-      className={`arf-root arf-root--review${expanded ? ' arf-root--expanded' : ' arf-root--compact'}${!expanded && reasonExpanded ? ' arf-root--reading' : ''}`}
+      className={`arf-root arf-root--review arf-review-surface${expanded ? ' arf-root--expanded' : ' arf-root--compact'}${!expanded && reasonExpanded ? ' arf-root--reading' : ''}`}
       aria-busy={busy !== null}
       data-auto-review-feedback-card={approval.key}
       onKeyDown={keydown}
@@ -1420,7 +1297,7 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
       {expanded && typeof document !== 'undefined'
         ? createPortal(
           <div
-            className="arf-overlay"
+            className="arf-overlay arf-review-surface"
             data-arf-overlay=""
             style={overlayRect === null ? undefined : {
               left: overlayRect.left,
@@ -1429,7 +1306,9 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
               height: overlayRect.height,
               right: 'auto',
               bottom: 'auto',
-            }}
+              '--arf-chrome-inset-left': `${overlayRect.insetLeft}px`,
+              '--arf-chrome-inset-top': `${overlayRect.insetTop}px`,
+            } as CSSProperties}
           >
             <div className="arf-overlay-backdrop" aria-hidden="true" onClick={collapseWindow} />
             <div className="arf-overlay-card" role="dialog" aria-modal="true" aria-label={t('dialog.aria')}>
@@ -1442,7 +1321,7 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
       {operatorHint !== null && typeof document !== 'undefined'
         ? createPortal(
           <div
-            className={`arf-optip${operatorHint.below ? ' arf-optip--below' : ''}`}
+            className={`arf-optip arf-review-surface${operatorHint.below ? ' arf-optip--below' : ''}`}
             role="tooltip"
             style={{ left: operatorHint.left, top: operatorHint.top }}
           >

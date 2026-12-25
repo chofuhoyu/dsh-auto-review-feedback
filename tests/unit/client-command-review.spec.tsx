@@ -161,30 +161,25 @@ describe('command inspector card', () => {
     expect(document.querySelector('.arf-note-card')?.textContent).toContain('问题 1')
     expect(document.querySelector('.arf-note-card')?.textContent).toContain('L1')
     expect(document.querySelector('[data-arf-pin="0"]')?.getAttribute('aria-label')).toBe('Locate annotation 1')
-    await waitFor(() => { expect(document.querySelector('.arf-link-path')).not.toBeNull() })
     expect(document.querySelector('.arf-code-line--annotated .arf-hit')?.textContent).toBe('echo two1')
   })
 
-  it('uses hover only as a preview; the connector and pinned state change on click', async () => {
+  it('uses hover only as a preview; the pinned state changes on click', async () => {
     const command = 'echo one && echo two'
     routeFetch({ annotations: () => annotationsResponse(command, ['echo one', 'echo two']) })
     renderPanel({ config: baseConfig, useChat: useChatWithCommand(command) })
     fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
     await waitFor(() => { expect(document.querySelectorAll('.arf-note-card')).toHaveLength(2) })
     const notes = [...document.querySelectorAll<HTMLElement>('.arf-note-card')]
-    const path = (): string | null => document.querySelector('.arf-link-path')?.getAttribute('d') ?? null
-    const before = path()
-
     fireEvent.mouseEnter(notes[1]!)
     expect(notes[1]!.classList.contains('arf-note-card--hovered')).toBe(true)
     expect(notes[0]!.classList.contains('arf-note-card--pinned')).toBe(true)
     expect(document.querySelector('.arf-inspector')?.getAttribute('data-arf-pinned')).toBe('0')
-    expect(path()).toBe(before)
 
     fireEvent.click(notes[1]!)
     expect(document.querySelector('.arf-inspector')?.getAttribute('data-arf-pinned')).toBe('1')
     expect(notes[1]!.classList.contains('arf-note-card--pinned')).toBe(true)
-    expect(document.querySelector('.arf-pager span')?.textContent).toBe('2 / 2')
+    expect(notes[1]!.querySelector('.arf-note-quote')?.textContent).toBe('echo two')
   })
 
   it('folds non-annotated original lines, and the raw view keeps the exact command', async () => {
@@ -198,9 +193,9 @@ describe('command inspector card', () => {
     fireEvent.click(focusButton)
     expect(document.querySelectorAll('.arf-code-line--collapsed')).toHaveLength(2)
     expect(document.querySelectorAll('.arf-fold-row')).toHaveLength(2)
-    expect(focusButton.textContent).toContain('Show all')
+    expect(screen.getByRole('button', { name: 'Show all' })).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Original command' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Original view' }))
     expect(document.querySelector('.arf-raw-code')?.textContent).toBe(command)
     fireEvent.click(screen.getByRole('button', { name: 'Formatted view' }))
     expect(document.querySelectorAll('.arf-code-line')).toHaveLength(3)
@@ -218,6 +213,39 @@ describe('command inspector card', () => {
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(document.querySelector('[data-arf-overlay]')).toBeNull()
     expect(document.body.style.overflow).toBe('')
+  })
+
+  it('keeps the fullscreen surface in its host and clears the shared window chrome', async () => {
+    routeFetch()
+    renderPanel({ useChat: useChatWithCommand('echo ok') })
+    const host = document.querySelector('[data-conversation-scroll]') as HTMLElement
+    host.setAttribute('data-arf-overlay-host', '')
+    Object.defineProperty(host, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({
+        x: 0,
+        y: 0,
+        left: 0,
+        top: 0,
+        width: 1000,
+        height: 800,
+        right: 1000,
+        bottom: 800,
+        toJSON: () => ({}),
+      } as DOMRect),
+    })
+    const rootElement = document.querySelector('.arf-root') as HTMLElement
+    rootElement.style.setProperty('--dsh-frame-leading-clearance', '160px')
+    rootElement.style.setProperty('--dsh-frame-chrome-top', '36px')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
+    await waitFor(() => {
+      const overlay = document.querySelector<HTMLElement>('[data-arf-overlay]')
+      expect(overlay?.style.left).toBe('0px')
+      expect(overlay?.style.top).toBe('0px')
+      expect(overlay?.style.getPropertyValue('--arf-chrome-inset-left')).toBe('160px')
+      expect(overlay?.style.getPropertyValue('--arf-chrome-inset-top')).toBe('36px')
+    })
   })
 
   it('keeps the note and reject flow working from the inspector card', async () => {

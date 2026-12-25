@@ -15,8 +15,8 @@ export declare const zh: {
     readonly original: "原文";
     readonly showOriginal: "查看原文";
     readonly hideOriginal: "收起原文";
-    readonly expandReviewer: "展开评审意见";
-    readonly collapseReviewer: "收起评审意见";
+    readonly expandReviewer: "展开";
+    readonly collapseReviewer: "收起";
     readonly translating: "翻译中…";
     readonly translationFailed: "翻译失败，已保留原文";
     readonly translationPrivacy: "审查意见会发送给当前模型提供方进行翻译。";
@@ -46,12 +46,9 @@ export declare const zh: {
     readonly 'error.noteDisabled': "当前配置不允许附带说明";
     readonly 'error.notPending': "审批已处理或不存在";
     readonly 'error.unknown': "未知错误";
-    readonly 'review.eyebrow': "COMMAND REVIEW";
-    readonly 'review.title': "先看清这条命令，再决定要不要放行";
-    readonly 'review.commandHeading': "主 agent 想执行";
-    readonly 'review.lines': "{count} 行";
+    readonly 'review.title': "检查命令";
+    readonly 'review.commandHeading': "原始命令";
     readonly 'review.annotations': "评审批注";
-    readonly 'review.annotationsCount': "{count} 处批注";
     readonly 'review.sortedByPosition': "按位置排序";
     readonly 'review.annotating': "评审 agent 正在定位问题";
     readonly 'review.annotationsFailed': "批注暂时无法生成，仍可查看评审意见与原始命令。";
@@ -64,20 +61,16 @@ export declare const zh: {
     readonly 'review.expand': "放大检查";
     readonly 'review.expandInline': "全屏检查";
     readonly 'review.exitFullscreen': "退出全屏";
-    readonly 'review.collapseWindow': "还原窗口";
     readonly 'review.explainSeparators': "解释分隔符";
     readonly 'review.copy': "复制原始命令";
+    readonly 'review.copyAction': "复制";
     readonly 'review.copied': "已复制原始命令";
     readonly 'review.copyFailed': "复制失败，请检查剪贴板权限";
-    readonly 'review.clickToLocate': "点击定位 →";
-    readonly 'review.prev': "上一处批注";
-    readonly 'review.next': "下一处批注";
     readonly 'review.annotationPin': "定位批注 {index}";
     readonly 'review.foldLines': "{count} 行已折叠";
     readonly 'review.inspectorAria': "命令检查器";
     readonly 'review.focusTitle': "只显示被批注的原始行";
     readonly 'review.rawTitle': "查看或退出原始命令视图";
-    readonly 'review.expandTitle': "把整张卡展开成悬浮检查窗口";
     readonly 'review.forwardAnnotations': "一并转交评审意见和 {count} 条批注";
     readonly 'review.forwardForcedAnnotations': "评审意见和 {count} 条批注将一并转交";
     readonly 'review.forwardAnnotationsLazy': "一并转交审查意见与批注";
@@ -91,9 +84,7 @@ export declare const zh: {
     readonly 'review.op.pipeAnd': "|& 把标准输出和标准错误一起传给下一条";
     readonly 'review.privacy': "评审意见、批注请求和翻译会发送给当前模型提供方。";
     readonly 'review.noteLabel': "补充说明（可选，会随被拒调用转交给 agent）";
-    readonly 'review.clickToLocateHint': "点击高亮或批注定位";
-    readonly 'review.annotationsInlineHint': "检查命令原文与软换行";
-    readonly 'review.pagerAria': "批注翻页";
+    readonly 'review.rawAction': "原始视图";
 };
 /** Key union accepted by the card's `t` seat. */
 export type AutoReviewFeedbackKey = keyof typeof zh;

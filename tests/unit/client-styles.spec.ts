@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { STYLES } from '../../src/client/styles.js'
+import { REVIEW_STYLES } from '../../src/client/review-styles.js'
 
 /** Read one top-level rule body without depending on the rest of the sheet's formatting. */
-function block(selector: string): string {
-  const start = STYLES.indexOf(`${selector} {`)
+function blockIn(styles: string, selector: string): string {
+  const start = styles.indexOf(`${selector} {`)
   expect(start, `missing CSS rule ${selector}`).toBeGreaterThanOrEqual(0)
-  const open = STYLES.indexOf('{', start)
-  const close = STYLES.indexOf('}', open)
-  return STYLES.slice(open + 1, close)
+  const open = styles.indexOf('{', start)
+  const close = styles.indexOf('}', open)
+  return styles.slice(open + 1, close)
+}
+
+function block(selector: string): string {
+  return blockIn(STYLES, selector)
 }
 
 describe('auto review feedback card geometry', () => {
@@ -135,5 +140,38 @@ describe('auto review feedback card geometry', () => {
     expect(shortcut).toContain('font-weight: 400;')
     expect(STYLES).toContain('.arf-shortcut kbd { font: inherit; }')
     expect(STYLES).toContain('.arf-btn-primary .arf-shortcut { color: inherit; opacity: 0.7; }')
+  })
+})
+
+describe('demo-parity review surface', () => {
+  it('renders the full-screen inspection entry as the demo accent button', () => {
+    const button = blockIn(REVIEW_STYLES, '.arf-review-surface .arf-inspect-btn')
+    expect(button).toContain('background: var(--arf-accent);')
+    expect(button).toContain('min-height: 32px;')
+    expect(button).toContain('font-weight: 700;')
+  })
+
+  it('uses the demo dark shell surface and full-height annotation marks', () => {
+    expect(REVIEW_STYLES).toContain('--arf-code-bg: #101217;')
+    expect(blockIn(REVIEW_STYLES, '.arf-review-surface .arf-stage')).toContain('background: var(--arf-code-bg);')
+    const mark = blockIn(REVIEW_STYLES, '.arf-review-surface .arf-hit::before')
+    expect(mark).toContain('inset: 0 -2px;')
+    expect(mark).not.toContain('inset: 2px 0;')
+    expect(blockIn(REVIEW_STYLES, '.arf-review-surface .arf-code-row')).toContain('height: var(--arf-code-line-height);')
+  })
+
+  it('constrains the fullscreen review to its host and clears cross-platform window chrome', () => {
+    expect(REVIEW_STYLES).toContain('.arf-overlay.arf-review-surface {')
+    expect(REVIEW_STYLES).toContain('var(--arf-chrome-inset-left, 0px)')
+    expect(REVIEW_STYLES).toContain('var(--arf-chrome-inset-top, 0px)')
+    expect(REVIEW_STYLES).toContain('env(safe-area-inset-top, 0px)')
+    expect(REVIEW_STYLES).toContain('env(safe-area-inset-left, 0px)')
+  })
+
+  it('drops the controls that the demo does not show', () => {
+    expect(REVIEW_STYLES).not.toContain('.arf-stage-foot')
+    expect(REVIEW_STYLES).not.toContain('.arf-pager')
+    expect(REVIEW_STYLES).not.toContain('.arf-links')
+    expect(REVIEW_STYLES).not.toContain('.arf-compact-expand')
   })
 })
