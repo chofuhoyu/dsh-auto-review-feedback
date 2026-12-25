@@ -298,6 +298,11 @@ describe('host feedback integration', () => {
         }
         const settled = service!.describe(sessionId, callId)
         expect(settled?.translation).toMatchObject({ status: 'ok', text: '删除构建目录', targetLanguage: 'zh-CN' })
+        expect(await service!.translation(sessionId, callId, 'zh-CN')).toMatchObject({
+          status: 'ok',
+          text: '删除构建目录',
+          targetLanguage: 'zh-CN',
+        })
         expect(settled?.annotations.status).toBe('ok')
         if (settled?.annotations.status === 'ok') {
           expect(settled.annotations.annotations[0]).toMatchObject({

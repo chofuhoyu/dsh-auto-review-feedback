@@ -26,6 +26,7 @@ export type {
   ReviewServiceEvent,
   ReviewSnapshot,
   ReviewTranslationView,
+  TranslationView,
 } from './shared/types.js'
 
 /**

@@ -191,11 +191,12 @@ Reviewer reason (translated to <targetLanguage>):
 
 - `describe(sessionId, callId)` 返回当前快照：原始审批文案、`displayReason`、解析出的英文审查意见、待审命令、译文、批注结果与完整公共配置；批注尚未请求时为 `skipped`，请求后为 `loading` 或最终结果。
 - `annotations(sessionId, callId, locale?)` 按需发起或等待该待审命令的批注，返回批注视图；远程渲染器可以按需调用它，避免在审批刚出现时提前消耗模型调用。
+- `translation(sessionId, callId, locale?)` 按需发起或等待该待审批的译文，返回与卡片相同的 `TranslationView`；`dsh-bark` 在发送审查推送前用它取与推送语言一致的译文，未指定 `locale` 时沿用当前界面语言。
 - `submit({ sessionId, callId, note, forward, locale })` 走与 `POST /api/auto-review-feedback/note` 相同的校验，在审批结算前登记附言与“一并转交”的选择。
 - `delivery(sessionId, callId)` 返回拒绝后的转交状态；`subscribe(listener)` 在快照建立、译文或批注就绪、待审批消失时推送更新。
 - `cardAsset()` 返回本插件构建出的 `lib/client.js` 及其 SHA-256，供兼容的远程渲染器按需读取；中继不使用它，而是用快照渲染自己的网页审批卡。
 
-`dsh-bark` 通过该服务把快照同步到中继；中继在会话页面用自己的网页审批卡渲染快照，不再执行本插件的客户端代码。未安装本插件、版本过旧或没有快照时，中继保留自己的普通审批卡，审批本身不受影响。
+`dsh-bark` 通过该服务让 Bark 推送使用同一份译文，并把快照同步到中继；中继在会话页面用自己的网页审批卡渲染快照，不再执行本插件的客户端代码。未安装本插件、版本过旧、翻译失败或没有快照时，Bark 推送退回审查意见原文，中继保留自己的普通审批卡，审批本身不受影响。
 
 ## 失败与降级
 

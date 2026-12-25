@@ -191,11 +191,12 @@ The plugin registers an `autoReviewFeedback` Host service (`protocol: 1`) so sib
 
 - `describe(sessionId, callId)` returns the current snapshot: raw approval text, `displayReason`, the parsed reviewer reason, the pending shell command, translation and annotation results, and the complete public configuration. Annotations report `skipped` until requested, then `loading` or the final result.
 - `annotations(sessionId, callId, locale?)` starts or awaits the annotation view on demand; remote renderers can call it when they need it instead of paying for an annotation call as soon as the approval appears.
+- `translation(sessionId, callId, locale?)` starts or awaits the pending review's translation and returns the same `TranslationView` as the card; `dsh-bark` uses it before sending a review push so the push carries the translation in the push language, and omitting `locale` follows the current UI language.
 - `submit({ sessionId, callId, note, forward, locale })` applies the same validation as `POST /api/auto-review-feedback/note` and stages the note and forward choice before the approval settles.
 - `delivery(sessionId, callId)` reports the post-rejection delivery state; `subscribe(listener)` publishes updates when a snapshot is created, translation or annotations become ready, or the pending approval disappears.
 - `cardAsset()` returns this plugin's built `lib/client.js` and its SHA-256 for compatible remote renderers that request it; the relay does not use it and renders its own web approval card from the snapshot.
 
-`dsh-bark` forwards the snapshot to its relay, whose session page renders it with its own web approval card instead of executing this plugin's client code. When this plugin is absent, older, or no snapshot is available, the relay keeps its plain approval card; the approval itself is unaffected.
+`dsh-bark` uses this service so Bark pushes carry the same translation and forwards the snapshot to its relay; the relay renders it with its own web approval card instead of executing this plugin's client code. When this plugin is absent, older, translation fails, or no snapshot is available, Bark pushes fall back to the reviewer's original text and the relay keeps its plain approval card; the approval itself is unaffected.
 
 ## Degradation
 
