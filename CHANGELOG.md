@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.5 — 2026-12-25
+
+- Documented that remote renderers consume the structured review snapshot and render their own web card; the relay no longer executes this plugin's client bundle, while `cardAsset()` remains available for compatible consumers.
+
 ## 0.6.4 — 2026-12-25
 
 - Added the `translation(sessionId, callId, locale?)` Host service method so sibling plugins can await a pending review's translation in their own locale, and exported `TranslationView` with it.
